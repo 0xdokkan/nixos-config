@@ -160,6 +160,14 @@ Usa `#armoredcoreVIF` sul fisso. Poi torna a `nixup apply`: il comando
 installato viene dallo store, quindi modificare solo `home/nixup.sh` non
 aggiorna la versione già nel `PATH`. Non serve impostare `NIX_PATH`.
 
+Lo stesso comando manuale serve se `nixup` si ferma **subito** con
+`Nix non ha restituito uno snapshot valido nello store`: è il `nixup`
+della generazione del 29 novembre 2026, la prima con Nix 2.35, dove
+`nix flake metadata` non crea più lo snapshot che annuncia. Le
+generazioni dopo usano `nix flake prefetch`; succede di nuovo solo se
+torni proprio a quella. Il check `nixup-snapshot` prova quel comando con
+il Nix vero a ogni `nix flake check`.
+
 Per tornare alla generazione precedente: `sudo nixos-rebuild switch --rollback`,
 oppure sceglila al boot. Questo non ripristina il lock Git né i dati delle
 applicazioni. `system.stateVersion`/`home.stateVersion` non vanno cambiati
@@ -401,14 +409,26 @@ quello di prima, e lo script non gli manda mai un file che non esiste
 (mango ripartirebbe dai suoi default, senza nessuna scorciatoia).
 `Mod+Shift+C` ricarica la config attiva, qualunque delle due sia.
 
-**Barra e centro di controllo.** Nella barra: i tag a sinistra (quello
-attivo in blu, quelli vuoti spenti); a destra volume (click: pavucontrol,
-destro: muto, rotella: ±5%), CPU e RAM (click: htop), kernel, wifi (click:
-menu wifi, centrale: Wi-Fi QR), bluetooth (click: menu), appunti, batteria
-(solo sul portatile), data con il calendario nel tooltip, ⏻. `Ctrl+Alt+W`
-la nasconde. Il centro di controllo (`Mod+N` o `Mod+Shift+P`) ha non
-disturbare, i pulsanti wifi, bluetooth, Wi-Fi QR, luce notturna e
-spegnimento, volume, luminosità (portatile), il player e le notifiche.
+**Barra e centro di controllo.** La barra è una striscia sola con un bordo
+sottile, staccata dai bordi dello schermo, fatta come una finestra di
+kitty: stesso fondo e stesso testo del tema del terminale (Tokyo Night
+Storm), stessa trasparenza all'80% con il blur di mango dietro. Il blu è
+l'unico colore d'accento. A sinistra il fiocco (click: launcher), i tag
+1–9 e 0 come numeri, stretti (quello attivo in un riquadro blu,
+quelli con finestre chiari, quelli vuoti spenti; click per andarci) e il
+titolo della finestra a fuoco, senza icone delle app. Al centro giorno,
+data e ora, con il calendario nel tooltip. A destra tray, CPU e RAM (solo
+l'icona, spenta: diventa gialla sopra il 70% e rossa sopra il 90%; i
+numeri sono nel tooltip, click: htop), appunti, wifi (click: menu wifi, centrale: Wi-Fi QR; il nome della
+rete è nel tooltip), bluetooth (click: menu), volume (click: pavucontrol,
+destro: muto, rotella: ±5%), batteria (solo sul portatile), ⏻.
+Nell'overview al posto dei tag c'è un riquadro solo, `OVERVIEW`.
+`Ctrl+Alt+W` la nasconde. Tag e titolo vengono dai moduli di waybar per
+mango (`mango/workspaces`, `mango/window`).
+
+Il centro di controllo (`Mod+N` o `Mod+Shift+P`) ha non disturbare, i
+pulsanti wifi, bluetooth, Wi-Fi QR, luce notturna e spegnimento, volume,
+luminosità (portatile), il player e le notifiche.
 `Mod+Ctrl+N` attiva il non disturbare, `Mod+Shift+N` nasconde i popup.
 
 Per credenziali e QR della rete Wi-Fi attiva: cerca **Wi-Fi QR** in rofi,

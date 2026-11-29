@@ -29,8 +29,8 @@ def stub(tool, args):
             command = command[2:]
         if command[:2] == ["flake", "update"]:
             stage = "update"
-        elif command[:2] == ["flake", "metadata"]:
-            stage = "metadata"
+        elif command[:2] == ["flake", "prefetch"]:
+            stage = "snapshot"
         elif command[:2] == ["flake", "check"]:
             stage = "check"
         elif command[:1] == ["build"]:
@@ -57,10 +57,12 @@ def stub(tool, args):
         return 42
     if stage == "update":
         (root / "repository with spaces" / "flake.lock").write_text('{"updated": true}\n')
-    elif stage == "metadata":
+    elif stage == "snapshot":
         # An actual immutable store directory, supplied by the Nix test.
-        # The stub never writes to it or evaluates its contents.
-        print(json.dumps({"path": os.environ["NIXUP_TEST_SNAPSHOT"]}))
+        # The stub never writes to it or evaluates its contents. What the
+        # real `nix flake prefetch` prints, and whether the path exists
+        # afterwards, is checked with the real Nix in tests/nixup-snapshot.nix.
+        print(json.dumps({"storePath": os.environ["NIXUP_TEST_SNAPSHOT"]}))
     elif stage == "build":
         if "--out-link" not in args:
             raise AssertionError(f"Build must expose an explicit output link: {args}")
@@ -195,9 +197,9 @@ class Case:
     def assert_snapshot(self):
         events = {event["stage"]: event for event in self.events()}
         snapshot = str(self.snapshot)
-        metadata_args = events["metadata"]["args"]
-        assert "--no-write-lock-file" in metadata_args
-        assert "--no-update-lock-file" in metadata_args
+        snapshot_args = events["snapshot"]["args"]
+        assert "--no-write-lock-file" in snapshot_args
+        assert "--no-update-lock-file" in snapshot_args
         check_args = events["check"]["args"]
         assert snapshot in check_args, check_args
         assert "--no-write-lock-file" in check_args
@@ -273,7 +275,7 @@ def tests(script, snapshot, rebuild_source):
         with fixture(mode or "default") as case:
             result = case.run(*([mode] if mode else []))
             case.assert_success(result)
-            expected = ["metadata", "check", "build", "diff", "sudo"]
+            expected = ["snapshot", "check", "build", "diff", "sudo"]
             if mode != "apply":
                 expected.insert(0, "update")
             assert case.stages() == expected, (case.stages(), result.stdout, result.stderr)
@@ -292,7 +294,7 @@ def tests(script, snapshot, rebuild_source):
         with fixture("pins " + mode) as case:
             result = case.run(mode, overrides=case.pin_update)
             case.assert_success(result)
-            expected = ["update", "pins", "metadata", "check", "build", "diff", "sudo"]
+            expected = ["update", "pins", "snapshot", "check", "build", "diff", "sudo"]
             assert case.stages() == expected, (case.stages(), result.stdout, result.stderr)
             assert case.events()[1]["cwd"] == str(case.repo.resolve()), case.events()[1]
             case.assert_snapshot()
@@ -313,7 +315,7 @@ def tests(script, snapshot, rebuild_source):
         with fixture("decline") as case:
             result = case.run("all", response=response)
             case.assert_success(result)
-            assert case.stages() == ["update", "metadata", "check", "build", "diff"], (
+            assert case.stages() == ["update", "snapshot", "check", "build", "diff"], (
                 case.stages(), result.stdout, result.stderr
             )
             assert (case.repo / "flake.lock").read_text() == '{"updated": true}\n'
@@ -324,7 +326,7 @@ def tests(script, snapshot, rebuild_source):
             case.assert_success(case.run("apply", response=response))
             assert case.stages()[-1] == "sudo"
 
-    order = ["update", "metadata", "check", "build", "diff", "sudo"]
+    order = ["update", "snapshot", "check", "build", "diff", "sudo"]
     for stage in order:
         with fixture("failure " + stage) as case:
             result = case.run("all", fail=stage)
@@ -399,7 +401,17 @@ def tests(script, snapshot, rebuild_source):
 
     with fixture("invalid snapshot") as case:
         case.assert_failure(case.run("apply", overrides={"NIXUP_TEST_SNAPSHOT": str(case.repo)}))
-        assert case.stages() == ["metadata"]
+        assert case.stages() == ["snapshot"]
+
+    # A store path that was announced but never created (what `nix flake
+    # metadata` does since Nix 2.35): stop there, before checking or
+    # building anything against a snapshot that is not on disk.
+    with fixture("missing snapshot") as case:
+        missing = "/nix/store/00000000000000000000000000000000-source"
+        result = case.run("apply", overrides={"NIXUP_TEST_SNAPSHOT": missing})
+        case.assert_failure(result)
+        assert case.stages() == ["snapshot"]
+        assert "snapshot valido" in result.stderr, result.stderr
 
     with fixture("invalid mode") as case:
         case.assert_failure(case.run("not-a-mode"))

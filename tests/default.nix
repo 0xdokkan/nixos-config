@@ -149,7 +149,7 @@ in
       # Costruisce i wrapper (incluso ShellCheck), senza avviarli.
       test -x ${lib.escapeShellArg idleCommand}
       grep -q 'hyprlock.log' ${lib.escapeShellArg lockCommand}
-      jq -e '.[0]["modules-left"] == ["ext/workspaces"]' \
+      jq -e '.[0]["modules-left"] | index("mango/workspaces") != null' \
         ${home.xdg.configFile."waybar/config".source}
       grep -qx 'show_pass = wifi-qr' \
         ${home.xdg.configFile."networkmanager-dmenu/config.ini".source}
@@ -203,6 +203,8 @@ in
       touch "$out"
     '';
   nixup = import ./nixup.nix { inherit pkgs; };
+  # La riga di nixup che prende lo snapshot, provata con il Nix vero.
+  nixup-snapshot = import ./nixup-snapshot.nix { inherit pkgs; };
   # Menu, associazione ROM, CUE e salvataggi, senza giochi né GUI reali.
   retro-suite = pkgs.runCommand "retro-suite-checked" {
     nativeBuildInputs = [ pkgs.python3 ];

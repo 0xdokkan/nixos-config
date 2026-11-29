@@ -105,7 +105,11 @@ fi
 # Check, build e attivazione devono usare lo STESSO snapshot immutabile:
 # una modifica dal desktop/editor mentre si guarda il diff non deve cambiare
 # silenziosamente ciò che verrà applicato dopo la conferma.
-snapshot=$(nix flake metadata --json --no-update-lock-file --no-write-lock-file . | jq -er '.path')
+# `nix flake prefetch` lo copia nello store e ne dà il percorso. Non `nix
+# flake metadata`: da Nix 2.35 dice solo quale percorso AVREBBE, senza
+# crearlo, e il controllo qui sotto fermava ogni nixup (novembre 2026).
+# Il check nixup-snapshot prova questo comando con il Nix vero.
+snapshot=$(nix flake prefetch --json --no-update-lock-file --no-write-lock-file . | jq -er '.storePath')
 [[ "$snapshot" == /nix/store/* && -d "$snapshot" ]] || die 'Nix non ha restituito uno snapshot valido nello store.'
 printf '\n%s\n' 'Verifico la configurazione...'
 nix flake check --no-update-lock-file --no-write-lock-file "$snapshot" || failed 'verifica non riuscita'

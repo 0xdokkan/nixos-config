@@ -6,11 +6,20 @@ let
 in
 {
   # ══ waybar: la barra (Ctrl+Alt+W la nasconde) ═══════════════════════
-  # A sinistra i tag 1–9 e 0 (il decimo): quello attivo in blu, quelli con
-  # finestre in chiaro, quelli vuoti spenti. A destra un riquadro per
-  # informazione; i click aprono i menu rofi (wifi, bluetooth, appunti,
-  # spegnimento). mango parla il protocollo ext-workspace, che waybar
-  # legge con ext/workspaces.
+  # Una striscia sola con un bordo sottile, staccata dai bordi dello
+  # schermo, fatta come una finestra del terminale: stessi colori (Tokyo
+  # Night Storm), stessa trasparenza. Un solo colore d'accento, il blu.
+  #   sinistra  il fiocco (click: launcher), i tag 1–9 e 0 come numeri
+  #             (quello attivo in un riquadro pieno, quelli vuoti spenti)
+  #             e il titolo della finestra a fuoco
+  #   centro    giorno, data e ora
+  #   destra    tray, CPU e RAM (icone spente, che si accendono sopra
+  #             soglia), appunti, rete, bluetooth, volume, batteria
+  #             (portatile), spegnimento
+  # Niente icone delle app: provate (a colori e come glifi), non
+  # convincevano. I tag e il titolo vengono dai moduli di waybar per
+  # mango, che parlano con il suo IPC (MANGO_INSTANCE_SIGNATURE, importata
+  # nella sessione da mango-session-start).
   programs.waybar = {
     enable = true;
     systemd.enable = true;   # parte con graphical-session.target
@@ -21,91 +30,88 @@ in
       margin-top = 6;
       margin-left = 8;
       margin-right = 8;
-      spacing = 6;
+      spacing = 0;
 
-      modules-left = [ "ext/workspaces" ];
+      modules-left = [ "custom/launcher" "mango/workspaces" "mango/window" ];
+      modules-center = [ "clock" ];
       modules-right = [
         "tray"
-        "pulseaudio"
         "cpu"
-        "custom/kernel"
         "memory"
+        "custom/clipboard"
         "network"
         "bluetooth"
-        "custom/clipboard"
+        "pulseaudio"
       ] ++ lib.optional laptop "battery" ++ [
-        "clock"
         "custom/power"
       ];
 
-      "ext/workspaces" = {
+      "custom/launcher" = {
+        format = "<big></big>";
+        tooltip-format = "Avvia un'app";
+        on-click = "rofi -show drun";
+      };
+
+      # I tag come numeri, il decimo è lo 0 (Mod+0). Nell'overview mango
+      # ha un tag solo e il modulo mostra un bottone soltanto.
+      "mango/workspaces" = {
         format = "{icon}";
-        # Anche i tag vuoti (mango li segna "hidden"), in ordine 1…9, 0:
-        # mango non dà un id ai workspace, si ordinano per nome (numerico).
-        ignore-hidden = false;
-        sort-by-name = true;
-        format-icons."10" = "0";
+        format-icons = lib.genAttrs (map toString (lib.range 1 9)) lib.id // {
+          "10" = "0";
+        };
+        overview-label = "OVERVIEW";
         on-click = "activate";
+      };
+
+      # Il titolo della finestra a fuoco, senza icona.
+      "mango/window" = {
+        format = "{title}";
+        max-length = 40;
+      };
+
+      # "Sunday 29 November  23:41"; il calendario nel tooltip.
+      clock = {
+        format = "{:%A %d %B   <span color='#${p.fg}'><b>%H:%M</b></span>}";
+        tooltip-format = "<tt>{calendar}</tt>";
+        calendar = {
+          mode = "month";
+          weeks-pos = "";
+          format = {
+            months = "<span color='#${p.blue}'><b>{}</b></span>";
+            weekdays = "<span color='#${p.comment}'>{}</span>";
+            today = "<span color='#${p.bg}' background='#${p.blue}'><b>{}</b></span>";
+          };
+        };
       };
 
       # Solo quando un'app ha un'icona nel tray (es. Steam chiuso con Mod+Q).
       tray = {
-        icon-size = 15;
+        icon-size = 14;
         spacing = 8;
         show-passive-items = false;
       };
 
-      pulseaudio = {
-        format = "{icon} {volume}%";
-        format-muted = "󰝟 muto";
-        format-icons.default = [ "󰕿" "󰖀" "󰕾" ];
-        scroll-step = 5;
-        on-click = "pavucontrol";
-        on-click-right = "swayosd-client --output-volume mute-toggle";
-        tooltip-format = "{desc}";
-      };
-
+      # CPU e RAM: solo l'icona, spenta. Si accende di giallo sopra il 70%
+      # e di rosso sopra il 90%; i numeri sono nel tooltip, htop al click.
       cpu = {
-        format = "󰻠 {usage}%";
+        format = "󰻠";
         interval = 3;
+        states = {
+          warning = 70;
+          critical = 90;
+        };
         on-click = "kitty -e htop";
-      };
-
-      "custom/kernel" = {
-        format = " {}";
-        exec = "uname -r";
-        interval = "once";
-        tooltip = false;
       };
 
       memory = {
-        format = "󰍛 {percentage}%";
+        format = "󰍛";
         interval = 5;
-        tooltip-format = "{used:0.1f} / {total:0.1f} GiB";
+        states = {
+          warning = 70;
+          critical = 90;
+        };
+        tooltip-format = "{used:0.1f} / {total:0.1f} GiB ({percentage}%)";
         on-click = "kitty -e htop";
-      };
-
-      # Click: menu wifi (networkmanager_dmenu). Medio: password e QR.
-      network = {
-        format-wifi = "{icon} {essid}";
-        format-ethernet = "󰈀 cavo";
-        format-disconnected = "󰤮 off";
-        format-icons = [ "󰤟" "󰤢" "󰤥" "󰤨" ];
-        max-length = 18;
-        tooltip-format-wifi = "{essid} ({signalStrength}%)\n{ipaddr}";
-        tooltip-format-ethernet = "{ifname}\n{ipaddr}";
-        on-click = "networkmanager_dmenu";
-        on-click-middle = "wifi-qr";
-      };
-
-      bluetooth = {
-        format = "󰂯";
-        format-off = "󰂲";
-        format-disabled = "󰂲";
-        format-connected = "󰂱 {num_connections}";
-        tooltip-format-connected = "{device_enumerate}";
-        tooltip-format-enumerate-connected = "{device_alias}";
-        on-click = "bzmenu --launcher rofi";
       };
 
       "custom/clipboard" = {
@@ -114,31 +120,50 @@ in
         on-click = "clipboard.sh";
       };
 
+      # Click: menu wifi (networkmanager_dmenu). Medio: password e QR.
+      # Il nome della rete è nel tooltip.
+      network = {
+        format-wifi = "{icon}";
+        format-ethernet = "󰈀";
+        format-disconnected = "󰤮";
+        format-icons = [ "󰤟" "󰤢" "󰤥" "󰤨" ];
+        tooltip-format-wifi = "{essid} ({signalStrength}%)\n{ipaddr}";
+        tooltip-format-ethernet = "{ifname}\n{ipaddr}";
+        tooltip-format-disconnected = "Nessuna rete";
+        on-click = "networkmanager_dmenu";
+        on-click-middle = "wifi-qr";
+      };
+
+      bluetooth = {
+        format = "󰂯";
+        format-off = "󰂲";
+        format-disabled = "󰂲";
+        format-connected = "󰂱";
+        tooltip-format-connected = "{device_enumerate}";
+        tooltip-format-enumerate-connected = "{device_alias}";
+        on-click = "bzmenu --launcher rofi";
+      };
+
+      pulseaudio = {
+        format = "<big>{icon}</big> {volume}%";
+        format-muted = "<big>󰝟</big>";
+        format-icons.default = [ "󰕿" "󰖀" "󰕾" ];
+        scroll-step = 5;
+        on-click = "pavucontrol";
+        on-click-right = "swayosd-client --output-volume mute-toggle";
+        tooltip-format = "{desc}";
+      };
+
       battery = {
-        format = "{icon} {capacity}%";
-        format-charging = "󰂄 {capacity}%";
-        format-plugged = "󰚥 {capacity}%";
+        format = "<big>{icon}</big> {capacity}%";
+        format-charging = "<big>󰂄</big> {capacity}%";
+        format-plugged = "<big>󰚥</big> {capacity}%";
         format-icons = [ "󰁺" "󰁻" "󰁼" "󰁽" "󰁾" "󰁿" "󰂀" "󰂁" "󰂂" "󰁹" ];
         states = {
           warning = 20;
           critical = 10;
         };
         tooltip-format = "{timeTo}";
-      };
-
-      # "Mon 17 11:26"; il calendario nel tooltip.
-      clock = {
-        format = "{:%a %d %H:%M}";
-        tooltip-format = "<tt>{calendar}</tt>";
-        calendar = {
-          mode = "month";
-          weeks-pos = "";
-          format = {
-            months = "<span color='#${p.blue}'><b>{}</b></span>";
-            weekdays = "<span color='#${p.comment}'>{}</span>";
-            today = "<span color='#${p.bgDarker}' background='#${p.blue}'><b>{}</b></span>";
-          };
-        };
       };
 
       "custom/power" = {
@@ -148,19 +173,29 @@ in
       };
     };
 
-    # Riquadri piccoli e separati sopra una barra trasparente.
+    # Testo grigio-azzurro su fondo scuro; il blu per ciò che è attivo o si
+    # clicca per primo, giallo e rosso solo per gli stati che chiedono
+    # attenzione.
     style = ''
       * {
         font-family: "Monaspace Argon", "Symbols Nerd Font";
-        font-size: 13px;
+        font-size: 12px;
         min-height: 0;
         border: none;
         border-radius: 0;
+        box-shadow: none;
+        text-shadow: none;
       }
 
+      /* Come una finestra di kitty: stesso fondo e stesso testo del tema
+         del terminale (Tokyo Night Storm, dotfiles/kitty/theme.conf),
+         stessa trasparenza (0.80 in dotfiles/mango/rules.conf) con il blur
+         dietro, bordo e raggio delle finestre non a fuoco. */
       window#waybar {
-        background: transparent;
-        color: #${p.fg};
+        background: alpha(#${p.bg}, 0.80);
+        color: #${p.fgDark};
+        border: 1px solid #${p.terminalBlack};
+        border-radius: 8px;
       }
 
       tooltip {
@@ -172,55 +207,130 @@ in
         color: #${p.fg};
       }
 
-      .modules-left > widget > *,
-      .modules-right > widget > * {
-        background: alpha(#${p.bgDark}, 0.92);
-        border: 1px solid #${p.bgHighlight};
-        border-radius: 8px;
-        padding: 0 10px;
+      .modules-left {
+        padding-left: 4px;
+      }
+      .modules-right {
+        padding-right: 4px;
       }
 
+      #custom-launcher {
+        padding: 0 12px 0 10px;
+        color: #${p.blue};
+      }
+
+      /* I tag: numeri, quello attivo in un riquadro pieno. Stretti: senza
+         min-width il tema GTK dà a ogni bottone almeno 16px di contenuto,
+         e dieci tag occupavano quasi il doppio. */
       #workspaces {
-        padding: 0 4px;
+        margin-right: 8px;
       }
       #workspaces button {
+        min-width: 0;
+        margin: 4px 1px;
         padding: 0 6px;
-        margin: 3px 1px;
-        border-radius: 6px;
+        border-radius: 4px;
         background: transparent;
-        color: #${p.fg};
+        color: #${p.fgDark};
+        transition: background-color 150ms ease, color 150ms ease;
       }
-      #workspaces button.hidden {
-        color: #${p.comment};
-      }
-      #workspaces button.active {
-        background: #${p.blue};
-        color: #${p.bgDarker};
-      }
-      #workspaces button.urgent {
-        background: #${p.red};
-        color: #${p.bgDarker};
+      #workspaces button.empty {
+        color: #${p.dark3};
       }
       #workspaces button:hover {
         background: #${p.bgHighlight};
         color: #${p.fg};
       }
+      #workspaces button.active {
+        background: #${p.blue};
+        color: #${p.bg};
+        font-weight: bold;
+      }
+      #workspaces button.urgent {
+        background: #${p.red};
+        color: #${p.bg};
+      }
+      #workspaces button.overview {
+        padding: 0 12px;
+        background: #${p.magenta};
+        color: #${p.bg};
+        font-weight: bold;
+        letter-spacing: 1px;
+      }
 
-      #pulseaudio { color: #${p.blue}; }
-      #pulseaudio.muted { color: #${p.comment}; }
-      #cpu { color: #${p.green}; }
-      #custom-kernel { color: #${p.blue1}; }
-      #memory { color: #${p.magenta}; }
-      #network { color: #${p.green1}; }
-      #network.disconnected { color: #${p.comment}; }
-      #bluetooth { color: #${p.cyan}; }
-      #bluetooth.off, #bluetooth.disabled { color: #${p.comment}; }
-      #custom-clipboard { color: #${p.yellow}; }
-      #battery { color: #${p.green}; }
-      #battery.warning:not(.charging) { color: #${p.yellow}; }
-      #battery.critical:not(.charging) { color: #${p.red}; }
-      #clock { color: #${p.fg}; }
-      #custom-power { color: #${p.red}; padding: 0 12px 0 10px; }
+      #window {
+        padding: 0 8px;
+      }
+
+      #clock {
+        color: #${p.dark5};
+        letter-spacing: 1px;
+      }
+
+      #tray,
+      #cpu,
+      #memory,
+      #custom-clipboard,
+      #network,
+      #bluetooth,
+      #pulseaudio,
+      #battery,
+      #custom-power {
+        padding: 0 9px;
+      }
+      #tray > .passive {
+        -gtk-icon-effect: dim;
+      }
+
+      /* Dove c'è solo un'icona, un po' più grande del testo; volume e
+         batteria fanno lo stesso con <big> nel loro format. */
+      #cpu,
+      #memory,
+      #custom-clipboard,
+      #network,
+      #bluetooth,
+      #custom-power {
+        font-size: 14px;
+      }
+
+      /* CPU e RAM stanno spente finché il carico è normale. */
+      #cpu,
+      #memory {
+        color: #${p.dark3};
+      }
+      #cpu.warning,
+      #memory.warning {
+        color: #${p.yellow};
+      }
+      #cpu.critical,
+      #memory.critical {
+        color: #${p.red};
+      }
+
+      #network.disconnected,
+      #bluetooth.off,
+      #bluetooth.disabled,
+      #pulseaudio.muted {
+        color: #${p.comment};
+      }
+      #bluetooth.connected {
+        color: #${p.blue};
+      }
+
+      #battery.charging,
+      #battery.plugged {
+        color: #${p.green1};
+      }
+      #battery.warning:not(.charging) {
+        color: #${p.yellow};
+      }
+      #battery.critical:not(.charging) {
+        color: #${p.red};
+      }
+
+      #custom-power {
+        color: #${p.blue};
+      }
     '';
   };
 }
