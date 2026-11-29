@@ -85,6 +85,8 @@ let
   '';
 in
 {
+  imports = [ ./options.nix ];   # host.laptop: lo dichiara ogni host
+
   # ══ Nix stesso ══════════════════════════════════════════════════════
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   nixpkgs.config.allowUnfree = true;   # discord, steam, obsidian, claude-code, nvidia...
@@ -263,7 +265,11 @@ in
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    jack.enable = true;
+    # jack.enable non c'è più: da NixOS 27.05 è deprecato, perché metteva le
+    # librerie JACK di pipewire in LD_LIBRARY_PATH per tutta la sessione
+    # (anche per i binari scaricati che partono con nix-ld). Un'app JACK
+    # si lancia con il wrapper:
+    #   nix shell nixpkgs#pipewire.jack -c pw-jack <app>
   };
 
   # ══ Hardware comune ═════════════════════════════════════════════════

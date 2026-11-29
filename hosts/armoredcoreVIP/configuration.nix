@@ -11,12 +11,15 @@
   ];
 
   networking.hostName = "armoredcoreVIP";
+  # Batteria nella barra, avviso di batteria scarica, luminosità nel centro
+  # di controllo (hosts/options.nix; lo leggono i moduli in home/).
+  host.laptop = true;
 
   # ══ Tastiera italiana ═══════════════════════════════════════════════
   # Unica fonte di verità per il layout: la leggono SDDM, la console
   # (console.useXkbConfig in common.nix) e mango (home/mango.nix genera
   # host.conf da qui). Solo in mango si aggiunge "us" come secondo
-  # layout: Mod+K alterna it/us.
+  # layout, perché il primo non è già "us": Mod+K alterna it/us.
   services.xserver.xkb.layout = "it";
 
   # ══ CPU ═════════════════════════════════════════════════════════════

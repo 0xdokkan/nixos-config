@@ -59,6 +59,32 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# I file che l'aggiornamento ha cambiato. Il checkout era pulito fino a un
+# attimo fa, quindi sono tutti e soli quelli toccati da questo comando:
+# modifiche fatte dall'editor mentre check e build girano non ci finiscono.
+updated=()
+note_updated() {
+    mapfile -t updated < <(git diff --name-only)
+}
+
+# Un passo fallito lascia il sistema com'era, ma gli input aggiornati
+# restano nel repository. Lo si dice in fondo, dove si guarda dopo una
+# schermata di errori di Nix, insieme al comando per tornare indietro.
+failed() {
+    local status=$?
+    {
+        printf '\nnixup: %s (i dettagli sono qui sopra). Il sistema attivo non è cambiato.\n' "$1"
+        if (( ${#updated[@]} > 0 )); then
+            printf '%s\n' 'Gli aggiornamenti restano nel repository. Per tornare a prima:'
+            printf '    git -C %q restore --' "$repo"
+            printf ' %q' "${updated[@]}"
+            printf '\n'
+        fi
+        printf '%s\n' 'Dopo una correzione: nixup apply (riprova senza cercare altri aggiornamenti).'
+    } >&2
+    exit "$status"
+}
+
 printf 'Repository: %s\nHost: %s\nModalità: %s\n' "$repo" "$NIXUP_HOST" "$mode"
 printf '%s\n' 'Il flake.lock (e il pin di Codex) aggiornati restano nel repository anche in caso di errore o annullamento.'
 case "$mode" in
@@ -68,8 +94,12 @@ case "$mode" in
 esac
 # Codex dal canale alpha non è un input del flake: il suo pin lo aggiorna
 # uno script a parte, nello stesso momento e con le stesse regole del lock.
-if [[ "$mode" != apply && -n "${NIXUP_PIN_UPDATE:-}" ]]; then
-    "$NIXUP_PIN_UPDATE"
+if [[ "$mode" != apply ]]; then
+    note_updated
+    if [[ -n "${NIXUP_PIN_UPDATE:-}" ]]; then
+        "$NIXUP_PIN_UPDATE" || failed 'aggiornamento del pin di Codex non riuscito'
+        note_updated
+    fi
 fi
 
 # Check, build e attivazione devono usare lo STESSO snapshot immutabile:
@@ -78,10 +108,11 @@ fi
 snapshot=$(nix flake metadata --json --no-update-lock-file --no-write-lock-file . | jq -er '.path')
 [[ "$snapshot" == /nix/store/* && -d "$snapshot" ]] || die 'Nix non ha restituito uno snapshot valido nello store.'
 printf '\n%s\n' 'Verifico la configurazione...'
-nix flake check --no-update-lock-file --no-write-lock-file "$snapshot"
+nix flake check --no-update-lock-file --no-write-lock-file "$snapshot" || failed 'verifica non riuscita'
 printf '\n%s\n' 'Costruisco il sistema candidato (senza attivarlo)...'
 nix build --no-update-lock-file --no-write-lock-file --out-link "$workDir/result" \
-    "$snapshot#nixosConfigurations.$NIXUP_HOST.config.system.build.toplevel"
+    "$snapshot#nixosConfigurations.$NIXUP_HOST.config.system.build.toplevel" \
+    || failed 'build del sistema non riuscita'
 candidate=$(readlink -e -- "$workDir/result")
 [[ -x "$candidate/bin/switch-to-configuration" ]] || die 'il risultato non è un sistema NixOS attivabile.'
 printf '\n%s\n' 'Differenze rispetto al sistema attivo:'
@@ -102,8 +133,10 @@ esac
 
 # --store-path evita una seconda valutazione: si applica proprio la closure
 # appena costruita e mostrata, non un nuovo risultato risolto come root.
-# --no-reexec evita anche il bootstrap di nixos-rebuild: senza un --flake,
-# cercherebbe <nixpkgs/nixos> e <nixos-config> nonostante --store-path.
+# --no-reexec evita anche il bootstrap di nixos-rebuild: fino al nixpkgs di
+# ottobre 2026, senza un --flake cercava <nixpkgs/nixos> e <nixos-config>
+# nonostante --store-path. Le versioni dopo non lo fanno più; il flag resta:
+# non costa niente e dice in chiaro che qui non c'è nulla da rivalutare.
 sudo "$NIXUP_REBUILD" switch --no-reexec --store-path "$candidate"
 printf '\n%s\n' \
     'Configurazione applicata. Provala prima di committare e pubblicare flake.lock.' \

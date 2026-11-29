@@ -176,6 +176,22 @@ class Case:
     def assert_failure(self, result):
         assert result.returncode != 0, (result.stdout, result.stderr)
 
+    def assert_way_back(self, result):
+        """After a failed step nixup prints how to undo its own update.
+
+        The printed command is run as it is, from another directory: it has
+        to survive the spaces in the repository path and leave a clean
+        checkout with the original lock.
+        """
+        assert "Il sistema attivo non" in result.stderr, result.stderr
+        assert "nixup apply" in result.stderr, result.stderr
+        commands = [line for line in result.stderr.splitlines() if line.startswith("    git -C ")]
+        assert len(commands) == 1, result.stderr
+        assert commands[0].endswith(" restore -- flake.lock"), commands
+        subprocess.run(["bash", "-c", commands[0]], env=self.env, cwd=self.root, check=True)
+        assert (self.repo / "flake.lock").read_text() == "{}\n"
+        assert self.git("status", "--porcelain").stdout == ""
+
     def assert_snapshot(self):
         events = {event["stage"]: event for event in self.events()}
         snapshot = str(self.snapshot)
@@ -203,6 +219,13 @@ def assert_rebuild_entrypoint(case, rebuild_source):
     The root hand-off is replaced by a recorder; activation, version-file
     writes, external processes and exec are forbidden. Only temporary test
     fixtures (including the upstream module's temporary directory) are real.
+
+    Only what nixup relies on is asserted: its argv activates exactly the
+    built closure, with no re-exec and no second build. What nixos-rebuild
+    does WITHOUT --no-reexec is upstream's business and is not checked: up
+    to nixpkgs of October 2026 it tried a legacy build of itself despite
+    --store-path, later versions do not. An assertion on that behaviour
+    blocked every update the day upstream fixed it.
     """
     argv = next(event["args"] for event in case.events() if event["stage"] == "sudo")
     sys.path.insert(0, str(rebuild_source))
@@ -213,9 +236,6 @@ def assert_rebuild_entrypoint(case, rebuild_source):
         sys.path.pop(0)
     assert Path(rebuild.__file__).resolve().is_relative_to(rebuild_source)
 
-    class UnexpectedBuild(Exception):
-        pass
-
     blocked = AssertionError("The rebuild regression test must not perform system operations")
     with (
         patch.dict(os.environ, {"NIX_PATH": "", "_NIXOS_REBUILD_REEXEC": ""}),
@@ -225,7 +245,7 @@ def assert_rebuild_entrypoint(case, rebuild_source):
         patch.object(Path, "write_text", side_effect=blocked),
         patch.object(Path, "write_bytes", side_effect=blocked),
         patch.object(rebuild.nix, "find_file", autospec=True, return_value=None),
-        patch.object(rebuild.nix, "build", autospec=True, side_effect=UnexpectedBuild) as build,
+        patch.object(rebuild.nix, "build", autospec=True, side_effect=blocked) as build,
         patch.object(rebuild.nix, "build_flake", autospec=True, side_effect=blocked),
         patch.object(rebuild.services, "write_version_suffix", side_effect=blocked),
         patch.object(rebuild.services, "reexec", wraps=rebuild.services.reexec) as reexec,
@@ -236,28 +256,13 @@ def assert_rebuild_entrypoint(case, rebuild_source):
         build.assert_not_called()
         activate.assert_called_once()
         applied = activate.call_args.kwargs
-        assert applied["path_to_config"] == case.built
+        # Newer versions resolve the store path before activating it.
+        assert Path(applied["path_to_config"]).resolve() == case.built.resolve()
         assert applied["action"] == rebuild.Action.SWITCH
         assert applied["flake"] is None
         assert applied["target_host"] is None
         assert applied["args"].no_reexec is True
         assert applied["args"].store_path == str(case.built)
-
-        # Regression control: the former argv attempts a legacy build of
-        # nixos-rebuild before reaching --store-path activation. Reproduce
-        # that decision in upstream code, but stop at the mocked Nix call.
-        activate.reset_mock()
-        old_argv = [arg for arg in argv if arg != "--no-reexec"]
-        try:
-            rebuild.execute(old_argv)
-        except UnexpectedBuild:
-            pass
-        else:
-            raise AssertionError("Regression control did not reach the legacy rebuild")
-        reexec.assert_called_once()
-        build.assert_called_once()
-        assert build.call_args.args[0] == "config.system.build.nixos-rebuild"
-        activate.assert_not_called()
 
 
 def tests(script, snapshot, rebuild_source):
@@ -298,8 +303,11 @@ def tests(script, snapshot, rebuild_source):
         case.assert_snapshot()
 
     with fixture("pins failure") as case:
-        case.assert_failure(case.run("ai", fail="pins", overrides=case.pin_update))
+        result = case.run("ai", fail="pins", overrides=case.pin_update)
+        case.assert_failure(result)
         assert case.stages() == ["update", "pins"], case.stages()
+        # The lock was already updated: the way back names it.
+        case.assert_way_back(result)
 
     for response in ("no\n", "\n", "", "maybe\n"):
         with fixture("decline") as case:
@@ -324,6 +332,21 @@ def tests(script, snapshot, rebuild_source):
             assert case.stages() == order[:order.index(stage) + 1], case.stages()
             if stage != "update":
                 assert (case.repo / "flake.lock").read_text() == '{"updated": true}\n'
+            if stage in ("check", "build"):
+                # Nix's own exit status survives the closing explanation.
+                assert result.returncode == 42, (result.returncode, result.stderr)
+                case.assert_way_back(result)
+
+    # Nothing was updated in apply mode: no restore command to offer, and
+    # certainly none that would discard the changes being applied.
+    with fixture("apply failure") as case:
+        (case.repo / "tracked-config.nix").write_text("{ changed = true; }\n")
+        result = case.run("apply", fail="check")
+        assert result.returncode == 42, (result.returncode, result.stderr)
+        assert "Il sistema attivo non" in result.stderr, result.stderr
+        assert "nixup apply" in result.stderr, result.stderr
+        assert "restore" not in result.stderr, result.stderr
+        assert (case.repo / "tracked-config.nix").read_text() == "{ changed = true; }\n"
 
     for mode in ("all", "ai"):
         for staged in (False, True):

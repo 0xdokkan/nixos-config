@@ -4,13 +4,16 @@ let
   # ══ mango: config.conf & co. validati a BUILD-TIME ═══════════════════
   # (la derivazione è in mango-configs.nix: la usa anche `checks` nel flake)
   # osConfig = la config NixOS dell'host: da lì arriva il layout tastiera.
-  # Sul portatile mango aggiunge "us" come secondo layout (Mod+K alterna);
-  # SDDM e la console restano sul solo layout dichiarato dall'host.
+  # Se non è già "us" (il portatile, "it") mango aggiunge "us" come
+  # secondo layout (Mod+K alterna); SDDM e la console restano sul solo
+  # layout dichiarato dall'host.
+  hostLayout = osConfig.services.xserver.xkb.layout;
   mangoConfigs = import ./mango-configs.nix {
     inherit pkgs;
-    layout = osConfig.services.xserver.xkb.layout
-      + lib.optionalString (osConfig.networking.hostName == "armoredcoreVIP") ",us";
+    layout = hostLayout + lib.optionalString (hostLayout != "us") ",us";
     cursor = { inherit (config.home.pointerCursor) name size; };
+    # Monitor e altre righe solo di questo pc (hosts/options.nix).
+    hostConfig = osConfig.host.mango.extraConfig;
   };
 
   # Gli script dei bind (dotfiles/mango/scripts), nel PATH per nome.

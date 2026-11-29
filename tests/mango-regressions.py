@@ -157,6 +157,10 @@ def check_dir(directory, layout):
     config = settings(directory / "config.conf")
     for name in ("theme.conf", "host.conf", "rules.conf", "binds.conf"):
         assert f"./{name}" in config["source"], f"config.conf does not source {name}"
+    # host.conf comes after every shared option, so that what a host
+    # declares (host.mango.extraConfig) wins: mango keeps the last value.
+    shared = [line for line in lines(directory / "config.conf") if line and not line.startswith("#")]
+    assert shared[-1] == "source=./host.conf", "config.conf must end by sourcing host.conf"
     assert config["tag_rule"] == ["id:*,layout_name:scroller"]
     assert config["tag_num"] == ["10"]
     assert config["exec_once"][0] == "mango-session-start"

@@ -12,6 +12,9 @@
 
   networking.hostName = "armoredcoreVIF";
 
+  # host.laptop resta false (hosts/options.nix): niente batteria nella
+  # barra, niente batsignal, niente luminosità nel centro di controllo.
+
   # Tastiera: US, cioè il default di services.xserver.xkb.layout.
   # (il portatile invece dichiara "it" — vedi hosts/armoredcoreVIP)
 
@@ -77,6 +80,21 @@
         }
       ];
     };
+
+  # ══ mango: i monitor del fisso ══════════════════════════════════════
+  # Righe aggiunte a host.conf, l'ultimo file che la config di mango
+  # include (hosts/options.nix): regole dei monitor (risoluzione, refresh,
+  # posizione, scala, VRR) e ciò che qui deve vincere sulla config
+  # condivisa. Passano da `mango -p` come tutto il resto: una chiave
+  # sbagliata e il sistema non si builda. Senza regole mango usa la
+  # modalità preferita del monitor, che può non essere quella col refresh
+  # più alto. In una regola width, height e refresh vanno messi insieme.
+  # Nomi delle uscite e modalità: `hyprctl monitors` su Arch,
+  # `mmsg get all-monitors` sotto mango.
+  # DA RIEMPIRE con i monitor veri (questa riga è solo la forma):
+  # host.mango.extraConfig = ''
+  #   monitor_rule=name:^DP-1$,width:2560,height:1440,refresh:144,x:0,y:0,scale:1,vrr:1
+  # '';
 
   # Se il cursore dà problemi (sparisce o lascia scie), mango è wlroots:
   # aggiungi WLR_NO_HARDWARE_CURSORS = "1" alle sessionVariables qui sopra.

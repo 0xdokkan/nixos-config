@@ -2,7 +2,7 @@
 
 let
   p = import ./palette.nix;
-  laptop = osConfig.networking.hostName == "armoredcoreVIP";
+  inherit (osConfig.host) laptop;
 in
 {
   # ══ waybar: la barra (Ctrl+Alt+W la nasconde) ═══════════════════════

@@ -1,7 +1,7 @@
 { lib, osConfig, pkgs, ... }:
 
 let
-  laptop = osConfig.networking.hostName == "armoredcoreVIP";
+  inherit (osConfig.host) laptop;
 in
 {
   # ══ I servizi del desktop: partono tutti con graphical-session.target ══

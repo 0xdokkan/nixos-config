@@ -1,19 +1,22 @@
 # ══ mango: config.conf + binds/rules/gaming + theme/host, validati a BUILD-TIME ══
 # Se una delle config ha un errore o un avviso il sistema non si builda. ✨
 #
-# È una funzione { pkgs, layout, cursor, palette } → derivazione:
-#   - home/mango.nix → la linka in ~/.config/mango/ (layout e cursore
-#                      dell'host)
-#   - flake.nix      → la espone in `checks`, così `nix flake check`
-#                      fa girare `mango -p` davvero
+# È una funzione { pkgs, layout, cursor, palette, hostConfig } → derivazione:
+#   - home/mango.nix     → la linka in ~/.config/mango/ (layout, cursore
+#                          e righe dell'host)
+#   - tests/default.nix  → la espone in `checks`, così `nix flake check`
+#                          fa girare `mango -p` davvero
 #
 # I file stanno nella stessa directory perché si includono a vicenda con
-# path relativi: gaming.conf → config.conf → theme/host/rules/binds.conf.
+# path relativi: gaming.conf → config.conf → theme/rules/binds/host.conf.
 #
 # theme.conf e host.conf sono generati qui:
 #   theme.conf  colori da home/palette.nix (0xRRGGBBAA) e cursore
 #   host.conf   layout tastiera (us sul fisso, it,us sul portatile:
-#               lo calcola home/mango.nix)
+#               lo calcola home/mango.nix) e le righe che l'host dichiara
+#               in host.mango.extraConfig (regole dei monitor...).
+#               config.conf lo include per ultimo: sulle opzioni che
+#               imposta anche la config condivisa vince l'host.
 #
 # `mango -p` esce con 1 sugli errori ma con 0 sugli avvisi ([WARN], per
 # esempio due bind sullo stesso tasto): per questo il controllo guarda
@@ -22,6 +25,7 @@
 , layout ? "us"
 , cursor ? { name = "Bibata-Modern-Ice"; size = 20; }
 , palette ? import ./palette.nix
+, hostConfig ? ""
 }:
 
 let
@@ -65,10 +69,13 @@ let
     cursor_theme=${cursor.name}
     cursor_size=${toString cursor.size}
   '';
-  host = pkgs.writeText "mango-host.conf" ''
+  host = pkgs.writeText "mango-host.conf" (''
     # GENERATO da home/mango-configs.nix — layout dall'host (vedi home/mango.nix)
     xkb_rules_layout=${layout}
-  '';
+  '' + pkgs.lib.optionalString (hostConfig != "") ''
+
+    # Da host.mango.extraConfig (hosts/<nome>/configuration.nix)
+    ${hostConfig}'');
 in
 pkgs.runCommand "mango-config-checked"
   { nativeBuildInputs = [ pkgs.mango ]; } ''

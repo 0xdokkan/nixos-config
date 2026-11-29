@@ -2,7 +2,7 @@
 
 let
   p = import ./palette.nix;
-  laptop = osConfig.networking.hostName == "armoredcoreVIP";
+  inherit (osConfig.host) laptop;
   # "36, 40, 59" per le variabili di swaync che vogliono il triplo RGB
   triplet = hex: lib.concatMapStringsSep ", " (i: toString (lib.fromHexString (builtins.substring i 2 hex))) [ 0 2 4 ];
 in

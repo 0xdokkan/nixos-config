@@ -8,15 +8,17 @@ L'ordine è per tag e poi per posizione sul tag, non per ultimo focus.
 Vale per toggleoverview/enteroverview; overcircle (l'alt-tab di mango)
 resta com'è.
 
-Per mango 0.18 (flake.nix → mangoOverlay; la prima versione era per la
-0.16.2). Se un aggiornamento di nixpkgs la rompe, `nix flake check`
-fallisce su mango-config: si riporta la patch sul nuovo sorgente.
+Per mango 0.18.6 (flake.nix → mangoOverlay; le versioni prima erano per
+la 0.16.2 e la 0.18.0). Se un aggiornamento di nixpkgs la rompe, `nix
+flake check` fallisce su mango-config: si riporta la patch sul nuovo
+sorgente. Dalla 0.18.0 alla 0.18.6 è cambiato solo client_tile_resize,
+che ha perso il quarto argomento.
 
 diff --git a/include/mango/config/parse.h b/include/mango/config/parse.h
-index 61ade42..14bd3d7 100644
+index e7d6b86..623b848 100644
 --- a/include/mango/config/parse.h
 +++ b/include/mango/config/parse.h
-@@ -395,6 +395,7 @@ typedef struct {
+@@ -402,6 +402,7 @@ typedef struct {
  	int32_t overviewgappi;
  	int32_t overviewgappo;
  	float overcircle_center_ratio;
@@ -39,10 +41,10 @@ index 168360e..2ab7f6a 100644
  
  #endif
 diff --git a/src/config/option_defs.c b/src/config/option_defs.c
-index a662280..941b8a9 100644
+index f4f65e0..4fb813b 100644
 --- a/src/config/option_defs.c
 +++ b/src/config/option_defs.c
-@@ -493,6 +493,8 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
+@@ -502,6 +502,8 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
  		config->overviewgappo = atoi(value);
  	} else if (strcmp(key, "overcircle_center_ratio") == 0) {
  		config->overcircle_center_ratio = atof(value);
@@ -51,7 +53,7 @@ index a662280..941b8a9 100644
  	} else if (strcmp(key, "jump_labels") == 0) {
  		if (config->jump_labels)
  			free(config->jump_labels);
-@@ -2375,6 +2377,7 @@ void set_value_default() {
+@@ -2508,6 +2510,7 @@ void set_value_default() {
  	config.overviewgappi = 5;
  	config.overviewgappo = 30;
  	config.overcircle_center_ratio = 0.5f;
@@ -59,7 +61,7 @@ index a662280..941b8a9 100644
  	config.cursor_hide_timeout = 0;
  	config.cursor_hide_on_keypress = 0;
  
-@@ -2667,6 +2670,7 @@ void override_config(void) {
+@@ -2803,6 +2806,7 @@ void override_config(void) {
  	config.overviewgappo = CLAMP_INT(config.overviewgappo, 0, 1000);
  	config.overcircle_center_ratio =
  		CLAMP_FLOAT(config.overcircle_center_ratio, 0.1f, 0.9f);
@@ -68,31 +70,31 @@ index a662280..941b8a9 100644
  	config.xwayland_ignore_scale =
  		CLAMP_INT(config.xwayland_ignore_scale, 0, 1);
 diff --git a/src/dispatch/bind.c b/src/dispatch/bind.c
-index 8b75404..cb6cf98 100644
+index 87f2900..054698d 100644
 --- a/src/dispatch/bind.c
 +++ b/src/dispatch/bind.c
-@@ -247,6 +247,20 @@ int32_t focus_direction(const Arg *arg) {
+@@ -249,6 +249,20 @@ int32_t focus_direction(const Arg *arg) {
  		return 0;
  
  	Client *c = NULL;
-+	Monitor *m = server.selected_monitor;
++	Monitor *mon = server.selected_monitor;
 +
 +	/* In the carousel left and right turn the ring. */
-+	if (m->isoverview && config.ov_carousel && !m->ov_tab_layout &&
-+		!m->is_jump_mode) {
++	if (mon->isoverview && config.ov_carousel && !mon->ov_tab_layout &&
++		!mon->is_jump_mode) {
 +		if (arg->i == LEFT || arg->i == RIGHT)
-+			c = overview_carousel_step(m, arg->i == RIGHT ? 1 : -1);
++			c = overview_carousel_step(mon, arg->i == RIGHT ? 1 : -1);
 +		if (c) {
 +			client_focus(c, 1);
-+			arrange(m, true, false);
++			arrange(mon, true, false);
 +		}
 +		return 0;
 +	}
 +
  	c = direction_select(arg);
  
- 	if (!server.selected_monitor->isoverview)
-@@ -506,7 +520,12 @@ int32_t focus_stack(const Arg *arg) {
+ 	if (c && c->mon != server.selected_monitor && !config.focus_cross_monitor)
+@@ -520,7 +534,12 @@ int32_t focus_stack(const Arg *arg) {
  
  	if (!sel)
  		return 0;
@@ -106,7 +108,7 @@ index 8b75404..cb6cf98 100644
  		tc = get_next_stack_client(sel, false);
  	} else {
  		tc = get_next_stack_client(sel, true);
-@@ -518,6 +537,8 @@ int32_t focus_stack(const Arg *arg) {
+@@ -532,6 +551,8 @@ int32_t focus_stack(const Arg *arg) {
  	client_focus(tc, 1);
  	if (config.warpcursor)
  		pointer_warp_to_client(tc);
@@ -116,10 +118,10 @@ index 8b75404..cb6cf98 100644
  }
  
 diff --git a/src/input/keyboard.c b/src/input/keyboard.c
-index 12545f4..8fb13f8 100644
+index 344bc25..d3ce193 100644
 --- a/src/input/keyboard.c
 +++ b/src/input/keyboard.c
-@@ -736,6 +736,27 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
+@@ -782,6 +782,27 @@ void handle_keyboard_key(struct wl_listener *listener, void *data) {
  	if (handled)
  		return;
  
@@ -148,10 +150,10 @@ index 12545f4..8fb13f8 100644
  		event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
  		Monitor *m = server.selected_monitor;
 diff --git a/src/layout/overview.c b/src/layout/overview.c
-index 7be4ef6..43b8ac1 100644
+index aa14b10..d30be77 100644
 --- a/src/layout/overview.c
 +++ b/src/layout/overview.c
-@@ -582,8 +582,189 @@ void finish_jump_mode(Monitor *m) {
+@@ -589,8 +589,189 @@ void finish_jump_mode(Monitor *m) {
  	m->is_jump_mode = 0;
  }
  
@@ -315,7 +317,7 @@ index 7be4ef6..43b8ac1 100644
 +						   (struct wlr_box){(int)(x + 0.5f),
 +											(int)(mid_y - h / 2.0f + 0.5f),
 +											(int)w, (int)h},
-+						   0, NULL);
++						   0);
 +	}
 +	for (int p = 1; p <= left_cnt; p++) {
 +		Client *c = items[((focus - p) % n + n) % n];
@@ -326,7 +328,7 @@ index 7be4ef6..43b8ac1 100644
 +						   (struct wlr_box){(int)(left + 0.5f),
 +											(int)(mid_y - h / 2.0f + 0.5f),
 +											(int)w, (int)h},
-+						   0, NULL);
++						   0);
 +	}
 +
 +	free(items);

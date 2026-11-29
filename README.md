@@ -5,10 +5,13 @@ no guilt, just restart.
 
 ## Struttura
 
-    flake.nix                  ← input (nixpkgs, home-manager, helium, llm-agents, nix-index-database), host, check, devshell, template
+    flake.nix                  ← input (nixpkgs, home-manager, helium, llm-agents, nix-index-database), host, devshell, template
     hosts/
       common.nix               ← tutto ciò che è uguale sui due pc: mango+SDDM, pipewire,
                                   utente, steam, docker, libvirt, mullvad, zerotier, wireshark, font...
+      options.nix              ← ciò che i moduli sanno dell'host: `host.laptop` e
+                                  `host.mango.extraConfig` (monitor). Lo dichiara ogni
+                                  host, lo leggono `home/` e i check
       armoredcoreVIP/          ← il portatile, ThinkPad T470s: Intel HD 620, thermald, batteria
       armoredcoreVIF/          ← il fisso: RTX 2070 (nvidia-open), profilo VRAM per mango
         configuration.nix      ← le differenze dell'host + `imports = [ ../common.nix ]`
@@ -57,6 +60,8 @@ no guilt, just restart.
                                   mango, script con comandi finti, idle/lock, LazyVim/Mason,
                                   nixup con Nix/sudo simulati, pin di Codex alpha con
                                   GitHub finto, fiocco di fastfetch
+      default.nix              ← l'elenco dei check (`checks` del flake) e quelli che
+                                  leggono la config valutata dei due host
       desktop-preview.nix      ← mango vero in una VM, con screenshot (non è un check)
 
 ## Come funziona Nix (per chi arriva da pacman)
@@ -127,8 +132,11 @@ symlink live; la config del desktop è tutta nel repo, come spiegato sotto.
 Se annulli o un controllo fallisce, il lock aggiornato **rimane nel repo**:
 non vengono ripristinati/cancellati file automaticamente. Puoi esaminarlo,
 correggere eventuali problemi e riprovare con `nixup apply`; questo comando
-non cerca nuove versioni. Se modifichi la lista degli input in `flake.nix`,
-allinea prima il lock con `nix flake lock`, poi usa `nixup apply`.
+non cerca nuove versioni. Dopo una verifica o una build fallite `nixup`
+chiude con il comando `git restore` che riporta gli input a prima
+dell'aggiornamento: l'errore vero è nell'output di Nix subito sopra.
+Se modifichi la lista degli input in `flake.nix`, allinea prima il lock
+con `nix flake lock`, poi usa `nixup apply`.
 
 Nessun reboot o pulizia dello store viene fatto da `nixup`. Dopo uno switch,
 riapri le applicazioni; un kernel nuovo richiede il riavvio. Quando hai
@@ -311,8 +319,8 @@ il target e con lui i servizi. Per vedere chi non è partito:
 **La config di mango.** Sta in `dotfiles/mango/`: `config.conf` (opzioni),
 `binds.conf` (tasti), `rules.conf` (regole per finestre e layer),
 `gaming.conf`. `theme.conf` (colori e cursore) e `host.conf` (layout
-tastiera) li genera `home/mango-configs.nix`. Al build ogni file passa da
-`mango -p`: un errore o anche solo un avviso (opzione o comando
+tastiera e righe dell'host) li genera `home/mango-configs.nix`. Al build
+ogni file passa da `mango -p`: un errore o anche solo un avviso (opzione o comando
 sconosciuto, bind doppio, file incluso mancante) e il sistema non si
 builda. `~/.config/mango` è read-only nello store: si modifica nel repo,
 rebuild, poi `Mod+Shift+C` ricarica la config a caldo senza uscire.
@@ -499,6 +507,24 @@ layout sta in `host.conf`, generato dall'host. Il volume è su
 `Alt+F11`/`Alt+F12` (muto `Alt+F10`): F11 e F12 da soli restano alle app
 (fullscreen e devtools). Volume, luminosità e tasti multimediali
 funzionano anche a schermo bloccato.
+
+**Monitor e opzioni per host.** `config.conf` è uno solo per i due pc.
+Ciò che dipende dal ferro si scrive nell'host, in
+`hosts/<nome>/configuration.nix`:
+
+    host.mango.extraConfig = ''
+      monitor_rule=name:^DP-1$,width:2560,height:1440,refresh:144,x:0,y:0,scale:1,vrr:1
+    '';
+
+Le righe finiscono in `host.conf`, che `config.conf` include per ultimo:
+su un'opzione impostata anche nella config condivisa vince l'host (e su
+gap, animazioni e blur, in modalità gioco, vince `gaming.conf`). Passano
+da `mango -p` come il resto: una chiave sbagliata e il sistema non si
+builda. In una regola `width`, `height` e `refresh` vanno messi insieme.
+Senza regole mango usa la modalità preferita del monitor. Nomi delle
+uscite e modalità: `mmsg get all-monitors` sotto mango, `hyprctl monitors`
+su Arch. Sul fisso la riga è ancora da scrivere: in
+`hosts/armoredcoreVIF/configuration.nix` c'è solo l'esempio, commentato.
 
 **mango/NVIDIA (fisso): VRAM e cursore.** Il driver non restituisce al
 pool la VRAM liberata dai compositor Wayland e ha un profilo correttivo
