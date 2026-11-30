@@ -1,7 +1,7 @@
-# Gli script di dotfiles/mango/scripts:
-# - i pacchetti veri (home/mango-scripts.nix): buildarli fa girare ShellCheck;
-# - tests/mango-scripts.py li prova con mango, rofi & co. finti;
-# - ogni "qualcosa.sh" chiamato da bind, waybar o swaync esiste davvero.
+# The scripts in dotfiles/mango/scripts:
+# - the real packages (home/mango-scripts.nix): building them runs ShellCheck;
+# - tests/mango-scripts.py tries them with a fake mango, rofi & co.;
+# - every "something.sh" called by binds, waybar or swaync really exists.
 { pkgs, scripts, home }:
 
 let
@@ -23,13 +23,13 @@ pkgs.runCommand "mango-scripts-checked" {
   for used in $(grep -ohE '[A-Za-z0-9_-]+\.sh' callers | sort -u); do
     case " $names " in
       *" $used "*) ;;
-      *) echo "$used è usato ma non è tra gli script installati" >&2; exit 1 ;;
+      *) echo "$used is used but is not among the installed scripts" >&2; exit 1 ;;
     esac
   done
   for script in ${files}/*.sh; do
     case " $names " in
       *" ''${script##*/} "*) ;;
-      *) echo "''${script##*/} non è impacchettato in home/mango-scripts.nix" >&2; exit 1 ;;
+      *) echo "''${script##*/} is not packaged in home/mango-scripts.nix" >&2; exit 1 ;;
     esac
   done
   for package in $packaged; do

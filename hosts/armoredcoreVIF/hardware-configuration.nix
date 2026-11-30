@@ -1,13 +1,14 @@
 # ╔════════════════════════════════════════════════════════════════════╗
-# ║  PLACEHOLDER — DA SOSTITUIRE DURANTE L'INSTALL!                    ║
+# ║  PLACEHOLDER — TO BE REPLACED DURING THE INSTALL!                  ║
 # ║                                                                    ║
-# ║  Nel live environment, dopo mount su /mnt:                         ║
+# ║  In the live environment, after mounting on /mnt:                  ║
 # ║    nixos-generate-config --root /mnt                               ║
-# ║    cp /mnt/etc/nixos/hardware-configuration.nix  ← QUI             ║
-# ║  e committa: descrive il ferro (UUID, moduli kernel, mount).       ║
+# ║    cp /mnt/etc/nixos/hardware-configuration.nix  ← HERE            ║
+# ║  and commit it: it describes the hardware (UUIDs, kernel modules,  ║
+# ║  mounts).                                                          ║
 # ║                                                                    ║
-# ║  Il dummy sotto serve solo a far valutare la config da Arch        ║
-# ║  (nix flake check / nixos-rebuild build-vm) prima dell'install.    ║
+# ║  The dummy below only serves to get the config evaluated from Arch ║
+# ║  (nix flake check / nixos-rebuild build-vm) before the install.    ║
 # ╚════════════════════════════════════════════════════════════════════╝
 { ... }:
 

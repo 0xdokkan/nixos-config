@@ -5,10 +5,10 @@ let
   rgb = name: "rgb(${p.${name}})";
   font = "Monaspace Argon";
 
-  # hyprlock scrive il log in un file: idle.py ci cerca la conferma del
-  # compositor ("onLockLocked called") prima di spegnere lo schermo o
-  # lasciar dormire il sistema. Un file e non una pipe: se chi legge se ne
-  # va, hyprlock non deve morire di SIGPIPE con lo schermo bloccato.
+  # hyprlock logs to a file: idle.py looks there for the compositor's
+  # confirmation ("onLockLocked called") before turning the screen off or
+  # letting the system sleep. A file and not a pipe: if the reader goes
+  # away, hyprlock must not die of SIGPIPE with the screen locked.
   hyprlockLogged = pkgs.writeShellScript "hyprlock-logged" ''
     exec ${lib.getExe config.programs.hyprlock.package} > "$XDG_RUNTIME_DIR/hyprlock.log" 2>&1
   '';
@@ -22,8 +22,8 @@ let
   };
 in
 {
-  # ══ hyprlock: lo schermo di blocco (Mod+L, idle, prima dello sleep) ══
-  # La password passa dallo stack PAM "hyprlock" (hosts/common.nix).
+  # ══ hyprlock: the lock screen (Mod+L, idle, before sleep) ════════════
+  # The password goes through the "hyprlock" PAM stack (hosts/common.nix).
   programs.hyprlock = {
     enable = true;
     settings = {
@@ -31,7 +31,7 @@ in
         hide_cursor = true;
         ignore_empty_input = true;
       };
-      # Lo schermo com'era, sfocato e scurito.
+      # The screen as it was, blurred and darkened.
       background = [{
         monitor = "";
         path = "screenshot";
@@ -84,34 +84,34 @@ in
     };
   };
 
-  # hyprlock gira come servizio a sé, non come figlio dell'idle: riavviare
-  # o aggiornare l'idle non può uccidere uno schermo bloccato. Lo avvia
-  # idle.py (Mod+L passa da `loginctl lock-session` → swayidle → idle.py).
+  # hyprlock runs as its own service, not as a child of the idle service:
+  # restarting or updating idle cannot kill a locked screen. idle.py starts
+  # it (Mod+L goes through `loginctl lock-session` → swayidle → idle.py).
   systemd.user.services.hyprlock = {
     Unit = {
-      Description = "hyprlock, schermo bloccato";
+      Description = "hyprlock, locked screen";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
-      # Un rebuild mentre è bloccato non deve sbloccare.
+      # A rebuild while it is locked must not unlock.
       X-RestartIfChanged = false;
       StartLimitBurst = 5;
       StartLimitIntervalSec = 30;
     };
     Service = {
       ExecStart = "${hyprlockLogged}";
-      # Se hyprlock crasha, uno nuovo riprende il lock (lo schermo resta
-      # bloccato nel frattempo: è il protocollo ext-session-lock).
+      # If hyprlock crashes, a new one takes the lock back (the screen stays
+      # locked in the meantime: that is the ext-session-lock protocol).
       Restart = "on-failure";
       RestartSec = 1;
     };
   };
 
-  # Tempi diversi a corrente e a batteria (idle.py): blocco, schermo spento
-  # e, solo a batteria, sospensione. Un unico swayidle, riarmato quando
-  # cambia l'alimentazione. Rispetta gli inhibitor (video, lavori CLI).
+  # Different delays on AC and on battery (idle.py): lock, screen off and,
+  # on battery only, suspend. A single swayidle, re-armed when the power
+  # source changes. It respects inhibitors (video, CLI jobs).
   systemd.user.services.idle = {
     Unit = {
-      Description = "Idle: lock, schermo spento e sospensione (AC / batteria)";
+      Description = "Idle: lock, screen off and suspend (AC / battery)";
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
     };

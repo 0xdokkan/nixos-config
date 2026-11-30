@@ -4,22 +4,22 @@ let
   inherit (osConfig.host) laptop;
 in
 {
-  # ══ I servizi del desktop: partono tutti con graphical-session.target ══
-  # (lo avvia mango-session-start da exec_once, vedi home/mango.nix)
+  # ══ The desktop services: all start with graphical-session.target ══════
+  # (mango-session-start starts it from exec_once, see home/mango.nix)
 
-  # Finestra della password per le azioni da amministratore (polkit).
+  # Password dialog for administrator actions (polkit).
   services.polkit-gnome.enable = true;
 
-  # Agente SSH: gcr-ssh-agent (con gnome-keyring, hosts/common.nix) gira,
-  # ma mango parte da SDDM e non da systemd, quindi kitty e zsh non
-  # ricevono SSH_AUTH_SOCK e `ssh-add` non trova l'agente. Vale dal
-  # login successivo.
+  # SSH agent: gcr-ssh-agent (with gnome-keyring, hosts/common.nix) is
+  # running, but mango starts from SDDM and not from systemd, so kitty and
+  # zsh do not receive SSH_AUTH_SOCK and `ssh-add` does not find the agent.
+  # Takes effect from the next login.
   home.sessionVariables = lib.mkIf osConfig.services.gnome.gcr-ssh-agent.enable {
     SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/gcr/ssh";
   };
 
-  # Cronologia appunti (Mod+V): cliphist la registra, wl-clip-persist
-  # tiene vivo l'ultimo copiato anche quando l'app che l'ha copiato si chiude.
+  # Clipboard history (Mod+V): cliphist records it, wl-clip-persist keeps
+  # the last copy alive even when the app that copied it closes.
   services.cliphist = {
     enable = true;
     allowImages = true;
@@ -30,11 +30,11 @@ in
     clipboardType = "regular";
   };
 
-  # Sfondo con transizioni (wallpaper.sh: Mod+Alt+←/→, Mod+Shift+W).
-  # Al login lo rimette il servizio wallpaper (home/mango.nix).
+  # Wallpaper with transitions (wallpaper.sh: Mod+Alt+←/→, Mod+Shift+W).
+  # At login the wallpaper service (home/mango.nix) puts it back.
   services.awww.enable = true;
 
-  # Dischi removibili: notifica e voce per montarli, niente automount.
+  # Removable disks: notification and an entry to mount them, no automount.
   services.udiskie = {
     enable = true;
     automount = false;
@@ -42,11 +42,11 @@ in
     tray = "never";
   };
 
-  # Luce notturna: Alt+F8 / Alt+F9 e il pulsante 󰖔 nel centro di controllo
-  # (nightlight.sh) cambiano la temperatura via D-Bus.
+  # Night light: Alt+F8 / Alt+F9 and the 󰖔 button in the control centre
+  # (nightlight.sh) change the temperature via D-Bus.
   systemd.user.services.wl-gammarelay-rs = {
     Unit = {
-      Description = "wl-gammarelay-rs: temperatura dello schermo via D-Bus";
+      Description = "wl-gammarelay-rs: screen temperature via D-Bus";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
     };
@@ -59,7 +59,7 @@ in
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
-  # Batteria bassa: avviso al 10%, critico al 5% (solo il portatile).
+  # Low battery: warning at 10%, critical at 5% (laptop only).
   services.batsignal = lib.mkIf laptop {
     enable = true;
     extraArgs = [ "-w" "10" "-c" "5" "-d" "0" ];

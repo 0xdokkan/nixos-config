@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Il wrapper Nix fissa repository, host e sistema corrente. I test usano
-# questo stesso script con percorsi temporanei e comandi Nix/sudo simulati.
+# The Nix wrapper sets the repository, host and current system. The tests
+# use this same script with temporary paths and simulated Nix/sudo commands.
 set -euo pipefail
 
 usage() {
     printf '%s\n' \
-        'Uso: nixup [all|ai|apply]' \
-        '  all    aggiorna tutti gli input e Codex alpha (default), verifica e mostra il diff' \
-        '  ai     aggiorna soltanto le app AI (llm-agents e Codex alpha), verifica e mostra il diff' \
-        '  apply  usa il lock e le modifiche già presenti, senza aggiornare input' \
-        'Il sistema cambia soltanto dopo conferma. Niente pull, commit o push automatici.'
+        'Usage: nixup [all|ai|apply]' \
+        '  all    update every input and Codex alpha (default), check and show the diff' \
+        '  ai     update only the AI tools (llm-agents and Codex alpha), check and show the diff' \
+        '  apply  use the lock and the changes already present, without updating inputs' \
+        'The system changes only after you confirm. No automatic pull, commit or push.'
 }
 
 die() {
@@ -25,33 +25,33 @@ case "$mode" in
     *) usage >&2; exit 2 ;;
 esac
 
-[[ $EUID -ne 0 ]] || die 'avvialo come utente normale, senza sudo.'
-: "${NIXUP_REPO:?repository non configurato}"
-: "${NIXUP_HOST:?host non configurato}"
-: "${NIXUP_SYSTEM:?sistema corrente non configurato}"
-: "${NIXUP_REBUILD:?nixos-rebuild non configurato}"
-[[ -x "$NIXUP_SYSTEM/bin/switch-to-configuration" ]] || die 'questo comando va eseguito sul sistema NixOS installato.'
-[[ $(uname -n) == "$NIXUP_HOST" ]] || die "host diverso da $NIXUP_HOST: nessuna operazione eseguita."
+[[ $EUID -ne 0 ]] || die 'run it as your normal user, without sudo.'
+: "${NIXUP_REPO:?repository not configured}"
+: "${NIXUP_HOST:?host not configured}"
+: "${NIXUP_SYSTEM:?current system not configured}"
+: "${NIXUP_REBUILD:?nixos-rebuild not configured}"
+[[ -x "$NIXUP_SYSTEM/bin/switch-to-configuration" ]] || die 'this command must be run on the installed NixOS system.'
+[[ $(uname -n) == "$NIXUP_HOST" ]] || die "this host is not $NIXUP_HOST: nothing was done."
 repo=$(realpath -e -- "$NIXUP_REPO")
-[[ -d "$repo" ]] || die 'repository non trovato.'
+[[ -d "$repo" ]] || die 'repository not found.'
 cd -- "$repo"
-[[ $(git rev-parse --show-toplevel) == "$repo" ]] || die 'il percorso deve essere la radice del repository Git.'
-[[ -f flake.nix && -f flake.lock ]] || die 'servono flake.nix e flake.lock nel repository.'
-git ls-files --error-unmatch -- flake.nix flake.lock >/dev/null || die 'flake.nix e flake.lock devono essere tracciati da Git.'
+[[ $(git rev-parse --show-toplevel) == "$repo" ]] || die 'the path must be the root of the Git repository.'
+[[ -f flake.nix && -f flake.lock ]] || die 'flake.nix and flake.lock are needed in the repository.'
+git ls-files --error-unmatch -- flake.nix flake.lock >/dev/null || die 'flake.nix and flake.lock must be tracked by Git.'
 
-# Serializza le istanze del comando sullo stesso checkout. Il file del lock
-# resta in .git; il lock del processo viene rilasciato all'uscita.
+# Serialise the instances of the command on the same checkout. The lock file
+# stays in .git; the process lock is released on exit.
 exec 9> "$(git rev-parse --git-path nixup.lock)"
-flock -n 9 || die 'un altro nixup sta già lavorando su questo repository.'
+flock -n 9 || die 'another nixup is already working on this repository.'
 
-[[ -z $(git ls-files --others --exclude-standard) ]] || die 'ci sono file non tracciati: controlla git status e aggiungi quelli della config con git add.'
+[[ -z $(git ls-files --others --exclude-standard) ]] || die 'there are untracked files: check git status and add the ones that belong to the configuration with git add.'
 if [[ "$mode" != apply && -n $(git status --porcelain) ]]; then
-    die 'salva/committa le modifiche prima di aggiornare, oppure usa nixup apply per verificare quelle presenti senza aggiornare gli input.'
+    die 'save/commit your changes before updating, or use nixup apply to check them as they are without updating the inputs.'
 fi
 
 workDir=$(mktemp -d -t nixup.XXXXXXXX)
 cleanup() {
-    # Solo i link creati da questa esecuzione; non cancellare store o dati utente.
+    # Only the links created by this run; do not delete store or user data.
     rm -f -- "$workDir/result"
     rmdir -- "$workDir"
 }
@@ -59,70 +59,70 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# I file che l'aggiornamento ha cambiato. Il checkout era pulito fino a un
-# attimo fa, quindi sono tutti e soli quelli toccati da questo comando:
-# modifiche fatte dall'editor mentre check e build girano non ci finiscono.
+# The files the update has changed. The checkout was clean until a moment
+# ago, so they are all and only those touched by this command: changes
+# made in the editor while check and build run do not end up among them.
 updated=()
 note_updated() {
     mapfile -t updated < <(git diff --name-only)
 }
 
-# Un passo fallito lascia il sistema com'era, ma gli input aggiornati
-# restano nel repository. Lo si dice in fondo, dove si guarda dopo una
-# schermata di errori di Nix, insieme al comando per tornare indietro.
+# A failed step leaves the system as it was, but the updated inputs stay
+# in the repository. This is said at the bottom, where one looks after a
+# screenful of Nix errors, together with the command to go back.
 failed() {
     local status=$?
     {
-        printf '\nnixup: %s (i dettagli sono qui sopra). Il sistema attivo non è cambiato.\n' "$1"
+        printf '\nnixup: %s (the details are above). The running system has not changed.\n' "$1"
         if (( ${#updated[@]} > 0 )); then
-            printf '%s\n' 'Gli aggiornamenti restano nel repository. Per tornare a prima:'
+            printf '%s\n' 'The updates stay in the repository. To go back to how it was before:'
             printf '    git -C %q restore --' "$repo"
             printf ' %q' "${updated[@]}"
             printf '\n'
         fi
-        printf '%s\n' 'Dopo una correzione: nixup apply (riprova senza cercare altri aggiornamenti).'
+        printf '%s\n' 'After a fix: nixup apply (tries again without looking for more updates).'
     } >&2
     exit "$status"
 }
 
-printf 'Repository: %s\nHost: %s\nModalità: %s\n' "$repo" "$NIXUP_HOST" "$mode"
-printf '%s\n' 'Il flake.lock (e il pin di Codex) aggiornati restano nel repository anche in caso di errore o annullamento.'
+printf 'Repository: %s\nHost: %s\nMode: %s\n' "$repo" "$NIXUP_HOST" "$mode"
+printf '%s\n' 'The updated flake.lock (and Codex pin) stay in the repository even if a step fails or you cancel.'
 case "$mode" in
     all) nix flake update ;;
     ai) nix flake update llm-agents ;;
-    apply) printf '%s\n' 'Uso gli input già bloccati, senza cercare aggiornamenti.' ;;
+    apply) printf '%s\n' 'Using the inputs already locked, without looking for updates.' ;;
 esac
-# Codex dal canale alpha non è un input del flake: il suo pin lo aggiorna
-# uno script a parte, nello stesso momento e con le stesse regole del lock.
+# Codex from the alpha channel is not a flake input: its pin is updated by
+# a separate script, at the same time and with the same rules as the lock.
 if [[ "$mode" != apply ]]; then
     note_updated
     if [[ -n "${NIXUP_PIN_UPDATE:-}" ]]; then
-        "$NIXUP_PIN_UPDATE" || failed 'aggiornamento del pin di Codex non riuscito'
+        "$NIXUP_PIN_UPDATE" || failed 'updating the Codex pin failed'
         note_updated
     fi
 fi
 
-# Check, build e attivazione devono usare lo STESSO snapshot immutabile:
-# una modifica dal desktop/editor mentre si guarda il diff non deve cambiare
-# silenziosamente ciò che verrà applicato dopo la conferma.
-# `nix flake prefetch` lo copia nello store e ne dà il percorso. Non `nix
-# flake metadata`: da Nix 2.35 dice solo quale percorso AVREBBE, senza
-# crearlo, e il controllo qui sotto fermava ogni nixup (novembre 2026).
-# Il check nixup-snapshot prova questo comando con il Nix vero.
+# Check, build and activation must use the SAME immutable snapshot: an edit
+# from the desktop/editor while you look at the diff must not silently
+# change what will be applied after you confirm.
+# `nix flake prefetch` copies it into the store and gives its path. Not `nix
+# flake metadata`: since Nix 2.35 it only says which path it WOULD have,
+# without creating it, and the test below stopped every nixup (November 2026).
+# The nixup-snapshot check tries this command with the real Nix.
 snapshot=$(nix flake prefetch --json --no-update-lock-file --no-write-lock-file . | jq -er '.storePath')
-[[ "$snapshot" == /nix/store/* && -d "$snapshot" ]] || die 'Nix non ha restituito uno snapshot valido nello store.'
-printf '\n%s\n' 'Verifico la configurazione...'
-nix flake check --no-update-lock-file --no-write-lock-file "$snapshot" || failed 'verifica non riuscita'
-printf '\n%s\n' 'Costruisco il sistema candidato (senza attivarlo)...'
+[[ "$snapshot" == /nix/store/* && -d "$snapshot" ]] || die 'Nix did not return a valid snapshot in the store.'
+printf '\n%s\n' 'Checking the configuration...'
+nix flake check --no-update-lock-file --no-write-lock-file "$snapshot" || failed 'check failed'
+printf '\n%s\n' 'Building the candidate system (without activating it)...'
 nix build --no-update-lock-file --no-write-lock-file --out-link "$workDir/result" \
     "$snapshot#nixosConfigurations.$NIXUP_HOST.config.system.build.toplevel" \
-    || failed 'build del sistema non riuscita'
+    || failed 'system build failed'
 candidate=$(readlink -e -- "$workDir/result")
-[[ -x "$candidate/bin/switch-to-configuration" ]] || die 'il risultato non è un sistema NixOS attivabile.'
-printf '\n%s\n' 'Differenze rispetto al sistema attivo:'
+[[ -x "$candidate/bin/switch-to-configuration" ]] || die 'the result is not a NixOS system that can be activated.'
+printf '\n%s\n' 'Differences from the running system:'
 nvd diff "$NIXUP_SYSTEM" "$candidate"
 
-printf '\nApplicare questo sistema a %s? [s/N] ' "$NIXUP_HOST"
+printf '\nApply this system to %s? [y/N] ' "$NIXUP_HOST"
 answer=
 if ! IFS= read -r answer; then
     answer=
@@ -130,18 +130,18 @@ fi
 case "${answer,,}" in
     s|si|sì|y|yes) ;;
     *)
-        printf '\n%s\n' 'Annullato: sistema invariato. Il lock resta disponibile; puoi riprovare con nixup apply.'
+        printf '\n%s\n' 'Cancelled: system unchanged. The lock stays available; you can try again with nixup apply.'
         exit 0
         ;;
 esac
 
-# --store-path evita una seconda valutazione: si applica proprio la closure
-# appena costruita e mostrata, non un nuovo risultato risolto come root.
-# --no-reexec evita anche il bootstrap di nixos-rebuild: fino al nixpkgs di
-# ottobre 2026, senza un --flake cercava <nixpkgs/nixos> e <nixos-config>
-# nonostante --store-path. Le versioni dopo non lo fanno più; il flag resta:
-# non costa niente e dice in chiaro che qui non c'è nulla da rivalutare.
+# --store-path avoids a second evaluation: what gets applied is exactly the
+# closure just built and shown, not a new result resolved as root.
+# --no-reexec also avoids the nixos-rebuild bootstrap: up to the nixpkgs of
+# October 2026, without a --flake it looked for <nixpkgs/nixos> and
+# <nixos-config> despite --store-path. Later versions no longer do; the flag
+# stays: it costs nothing and makes clear there is nothing to re-evaluate here.
 sudo "$NIXUP_REBUILD" switch --no-reexec --store-path "$candidate"
 printf '\n%s\n' \
-    'Configurazione applicata. Provala prima di committare e pubblicare flake.lock.' \
-    'Se è cambiato il kernel, serve un riavvio. Nessun reboot o garbage collection automatico.'
+    'Configuration applied. Try it before you commit and push flake.lock.' \
+    'If the kernel changed, a reboot is needed. No automatic reboot or garbage collection.'

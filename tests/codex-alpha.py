@@ -1,4 +1,4 @@
-"""codex-alpha-update.sh con GitHub (curl) e Nix finti: niente rete né store."""
+"""codex-alpha-update.sh with a fake GitHub (curl) and Nix: no network, no store."""
 
 import json
 import os
@@ -13,7 +13,7 @@ FAKE_HASH = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
 
 def stub(tool, args):
-    """curl restituisce le release finte, nix un hash finto; tutto registrato."""
+    """curl returns the fake releases, nix a fake hash; everything is recorded."""
     root = Path(os.environ["CODEX_TEST_ROOT"])
     with (root / "events.jsonl").open("a") as stream:
         stream.write(json.dumps({"tool": tool, "args": args}) + "\n")
@@ -123,8 +123,8 @@ class Case:
 
 
 def tests(script):
-    # La più recente con il pacchetto caricato, anche se stabile; non
-    # rusty-v8, non bozze, non alpha senza pacchetto o con upload a metà.
+    # The most recent one with the package uploaded, even if stable; not
+    # rusty-v8, not drafts, not alphas with no package or a partial upload.
     noisy = [
         release("rust-v0.167.0-alpha.3", "2026-11-01T22:26:17Z"),
         release("rust-v0.168.0-alpha.1", "2026-11-03T10:00:00Z", assets=()),
@@ -145,7 +145,7 @@ def tests(script):
         assert case.tools() == ["curl", "nix"], case.tools()
         assert case.pin.stat().st_mode & 0o777 == 0o644, oct(case.pin.stat().st_mode)
 
-    # Un'alpha più nuova della stabile vince.
+    # An alpha newer than the stable release wins.
     fresh = [
         release("rust-v0.166.0", "2026-10-29T19:47:53Z", prerelease=False),
         release("rust-v0.167.0-alpha.3", "2026-11-01T22:26:17Z"),
@@ -154,15 +154,15 @@ def tests(script):
         assert case.run().returncode == 0
         assert case.pinned()["version"] == "0.167.0-alpha.3", case.pinned()
 
-    # Già aggiornato: nessun download e il file resta identico.
+    # Already up to date: no download and the file stays identical.
     with Case(script, fresh, current="0.167.0-alpha.3") as case:
         result = case.run()
         assert result.returncode == 0, (result.stdout, result.stderr)
-        assert "già" in result.stdout, result.stdout
+        assert "already" in result.stdout, result.stdout
         assert case.tools() == ["curl"], case.tools()
         case.assert_unchanged()
 
-    # Ogni errore lascia il pin com'era.
+    # Every error leaves the pin as it was.
     for fail, tools in (("curl", ["curl"]), ("nix", ["curl", "nix"])):
         with Case(script, fresh) as case:
             assert case.run(fail=fail).returncode != 0

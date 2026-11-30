@@ -185,7 +185,7 @@ class Case:
         to survive the spaces in the repository path and leave a clean
         checkout with the original lock.
         """
-        assert "Il sistema attivo non" in result.stderr, result.stderr
+        assert "The running system has not" in result.stderr, result.stderr
         assert "nixup apply" in result.stderr, result.stderr
         commands = [line for line in result.stderr.splitlines() if line.startswith("    git -C ")]
         assert len(commands) == 1, result.stderr
@@ -345,7 +345,7 @@ def tests(script, snapshot, rebuild_source):
         (case.repo / "tracked-config.nix").write_text("{ changed = true; }\n")
         result = case.run("apply", fail="check")
         assert result.returncode == 42, (result.returncode, result.stderr)
-        assert "Il sistema attivo non" in result.stderr, result.stderr
+        assert "The running system has not" in result.stderr, result.stderr
         assert "nixup apply" in result.stderr, result.stderr
         assert "restore" not in result.stderr, result.stderr
         assert (case.repo / "tracked-config.nix").read_text() == "{ changed = true; }\n"
@@ -411,7 +411,7 @@ def tests(script, snapshot, rebuild_source):
         result = case.run("apply", overrides={"NIXUP_TEST_SNAPSHOT": missing})
         case.assert_failure(result)
         assert case.stages() == ["snapshot"]
-        assert "snapshot valido" in result.stderr, result.stderr
+        assert "valid snapshot" in result.stderr, result.stderr
 
     with fixture("invalid mode") as case:
         case.assert_failure(case.run("not-a-mode"))

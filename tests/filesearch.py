@@ -40,7 +40,7 @@ def main(script: Path) -> None:
             stub.write_text(f"#!{sys.executable}\n{STUB}")
             stub.chmod(0o755)
 
-        names = ["ordinary.txt", "spazi e 'virgolette'.txt", "$(touch SHOULD_NOT_EXIST).txt",
+        names = ["ordinary.txt", "spaces and 'quotes'.txt", "$(touch SHOULD_NOT_EXIST).txt",
                  "-option.txt", "a\tb.txt", "new\nline.txt", "return\rname.txt"]
         candidates = [task_home / name for name in names]
         for candidate in candidates:

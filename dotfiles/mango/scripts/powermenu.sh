@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Mod+Backspace, e il pulsante spegnimento nella barra e nel centro di
-# controllo: un menu rofi per bloccare, uscire o spegnere.
-# Sospendere blocca prima lo schermo (before-sleep di swayidle, idle.py).
+# Mod+Backspace, and the power button in the bar and in the control
+# centre: a rofi menu to lock, log out or shut down.
+# Suspending locks the screen first (swayidle's before-sleep, idle.py).
 set -euo pipefail
 
 entries=(
-    '󰌾  Blocca'
-    '󰍃  Esci da mango'
-    '󰤄  Sospendi'
-    '󰜉  Riavvia'
-    '󰐥  Spegni'
+    '󰌾  Lock'
+    '󰍃  Log out'
+    '󰤄  Suspend'
+    '󰜉  Reboot'
+    '󰐥  Shut down'
 )
 
-# -format i: rofi risponde con il numero della riga, non con il testo.
+# -format i: rofi answers with the row number, not with the text.
 choice=$(printf '%s\n' "${entries[@]}" |
-    rofi -dmenu -i -no-custom -format i -p sessione \
+    rofi -dmenu -i -no-custom -format i -p session \
         -theme-str 'listview { lines: 5; }') || exit 0
 
 case $choice in

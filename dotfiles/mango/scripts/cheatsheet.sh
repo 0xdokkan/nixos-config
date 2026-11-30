@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Mod+Shift+/: le scorciatoie di mango in rofi, lette dalle righe "#:" di
-# binds.conf (quella che mango sta usando). Solo da consultare: si scrive
-# per filtrare, Esc chiude. Con --list le stampa soltanto (lo usa il test).
+# Mod+Shift+/: mango's keybindings in rofi, read from the "#:" lines of
+# binds.conf (the one mango is using). For reference only: type to
+# filter, Esc closes. With --list it only prints them (the test uses it).
 #
-#   #: descrizione         vale per il bind subito sotto
-#   #: TASTI | descrizione  vale per il gruppo sotto, mostrato come TASTI
-# Due bind con la stessa descrizione diventano una riga: "Mod+Q / Alt+F4".
+#   #: description         applies to the bind right below
+#   #: KEYS | description  applies to the group below, shown as KEYS
+# Two binds with the same description become one row: "Mod+Q / Alt+F4".
 set -euo pipefail
 
 binds=${CHEATSHEET_BINDS:-${XDG_CONFIG_HOME:-$HOME/.config}/mango/binds.conf}
 
 list() {
-    # C.UTF-8: gawk conta i caratteri (le frecce), non i byte, e le
-    # colonne restano allineate.
+    # C.UTF-8: gawk counts characters (the arrows), not bytes, and the
+    # columns stay aligned.
     LC_ALL=C.UTF-8 gawk '
         function key(k) {
             if (k == "code:61") return "/"
@@ -40,9 +40,9 @@ list() {
             modnames["CTRL"] = "Ctrl"; modnames["ALT"] = "Alt"
             names["Left"] = "←"; names["Right"] = "→"
             names["Up"] = "↑"; names["Down"] = "↓"
-            names["space"] = "Spazio"; names["Return"] = "Invio"
+            names["space"] = "Space"; names["Return"] = "Enter"
             names["BackSpace"] = "Backspace"; names["Escape"] = "Esc"
-            names["Delete"] = "Canc"; names["Print"] = "Stamp"
+            names["Delete"] = "Del"; names["Print"] = "Print"
             names["period"] = "."; names["comma"] = ","
         }
         /^#:/ {
@@ -78,5 +78,5 @@ if [[ ${1:-} == --list ]]; then
     exit 0
 fi
 
-list | rofi -dmenu -i -no-custom -p tasti \
+list | rofi -dmenu -i -no-custom -p keys \
     -theme-str 'window { width: 780px; } listview { lines: 16; }' > /dev/null || true

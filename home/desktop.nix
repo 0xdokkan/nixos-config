@@ -2,113 +2,115 @@
 
 let
   desktopFont = "Monaspace Argon";
-  # Qt richiede il valore QFont tra virgolette anche nel file INI.
+  # Qt requires the QFont value in quotes even in the INI file.
   qtFonts = {
     general = ''"${desktopFont},10"'';
     fixed = ''"${desktopFont},10"'';
   };
 
-  # ══ Il tema GTK del fisso: "Tokyo-Night" di HyDE (= Tokyonight-Storm di ══
-  # ══ Fausto-Korpsvart), vendorizzato in dotfiles/gtk/ ═══════════════════
-  # nixpkgs ha rimosso tokyonight-gtk-theme (dipendeva da gtk-engine-murrine),
-  # quindi lo impacchettiamo noi: home-manager vuole un pacchetto con
-  # share/themes/<nome>/gtk-{3,4}.0 e per GTK4 (nautilus, libadwaita) lo
-  # importa da ~/.config/gtk-4.0/gtk.css; gli url('assets/…') relativi nel
-  # css si risolvono dentro il pacchetto. È ciò che rende Nautilus viola
-  # scuro sul fisso.
+  # ══ The desktop's GTK theme: HyDE's "Tokyo-Night" (= Tokyonight-Storm ════
+  # ══ by Fausto-Korpsvart), vendored in dotfiles/gtk/ ════════════════════
+  # nixpkgs removed tokyonight-gtk-theme (it depended on gtk-engine-murrine),
+  # so we package it ourselves: home-manager wants a package with
+  # share/themes/<name>/gtk-{3,4}.0 and for GTK4 (nautilus, libadwaita)
+  # imports it from ~/.config/gtk-4.0/gtk.css; the relative url('assets/…')
+  # paths in the css resolve inside the package. It is what makes Nautilus
+  # dark purple on the desktop PC.
   tokyoNightGtk = pkgs.runCommandLocal "tokyo-night-gtk-theme" { } ''
     mkdir -p $out/share/themes/Tokyo-Night
     cp -r ${../dotfiles/gtk/Tokyo-Night}/. $out/share/themes/Tokyo-Night/
   '';
 in
 {
-  # mango (config, sessione, script): home/mango.nix
+  # mango (config, session, scripts): home/mango.nix
 
-  # ══ Gli attrezzi wayland che i bind di mango e gli script usano ═════
+  # ══ The wayland tools that mango's binds and the scripts use ════════
   home.packages = with pkgs; [
     # screenshot pipeline (bind Mod+Ctrl+P)
     grim
     slurp
     swappy
-    # wl-copy/wl-paste servono anche a nvim e agli script da terminale.
-    # La cronologia è cliphist (home/session.nix).
+    # wl-copy/wl-paste are also needed by nvim and by terminal scripts.
+    # The history is cliphist (home/session.nix).
     wl-clipboard
-    # luminosità/audio da terminale; volume e OSD sono swayosd
+    # brightness/audio from the terminal; volume and OSD are swayosd
     brightnessctl
     pamixer
     pavucontrol
     # media (bind XF86AudioPlay & co.)
     playerctl
-    # notifiche da script
+    # notifications from scripts
     libnotify
-    # Helper ricerca file (Mod+Shift+E): risultati dmenu aperti via MIME.
+    # File search helper (Mod+Shift+E): dmenu results opened via MIME.
     xdg-utils
     gnugrep
-    # dontkillsteam.sh: unmap della finestra X11 di Steam
+    # dontkillsteam.sh: unmaps Steam's X11 window
     xdotool
-    # SENZA questo, nessuna icona delle app qui sotto viene trovata:
-    # è lui che mette share/icons/hicolor/index.theme nel profilo utente,
-    # e chi cerca un'icona per nome (rofi, Qt, GTK) senza index.theme non
-    # guarda nemmeno nella cartella. Scoperto al primo boot: si vedevano
-    # solo steam (profilo di sistema, che l'index ce l'ha) e helium
-    # (percorso assoluto nel .desktop).
+    # WITHOUT this, no icon of the apps below is found: it is what puts
+    # share/icons/hicolor/index.theme in the user profile, and whoever
+    # looks up an icon by name (rofi, Qt, GTK) without an index.theme does
+    # not even look in the folder. Found out at the first boot: only steam
+    # (system profile, which does have the index) and helium (absolute
+    # path in its .desktop) showed up.
     hicolor-icon-theme
 
-    # ══ Le app (da `pacman -Qe` di Arch, regole in dotfiles/mango/rules.conf) ══
-    # browser — librewolf è il default (xdg.mimeApps sotto), firefox è Mod+F,
-    # helium (PDF) è sotto come programs.helium
+    # ══ Apps (from Arch's `pacman -Qe`, rules in dotfiles/mango/rules.conf) ════
+    # browsers — librewolf is the default (xdg.mimeApps below), firefox is
+    # Mod+F, helium (PDF) is below as programs.helium
     librewolf
     firefox
     tor-browser
-    # editor: neovim (dev.nix), Mod+C apre `kitty nvim`. vscode è stato tolto.
+    # editor: neovim (dev.nix), Mod+C opens `kitty nvim`. vscode was removed.
     # chat
     webcord
     discord
-    # studio / note / libri
+    # study / notes / books
     obsidian
     anki-bin
     calibre
-    # office (fresh/still non esistono più upstream: -stable è l'unico nome)
+    # office (fresh/still no longer exist upstream: -stable is the only name)
     libreoffice-stable
     onlyoffice-desktopeditors
-    # media & grafica
+    # media & graphics
     qbittorrent
     gimp
     cava
-    # dev GUI (i toolchain restano nelle devshell)
+    # dev GUI (the toolchains stay in the devshells)
     godot
-    # giochi (steam è di sistema: hosts/common.nix)
+    # games (steam is system-wide: hosts/common.nix)
     vintagestory
-    # file manager: nautilus = "Files" in Spotlight, com'è sul fisso (Mod+E).
-    # Il file picker delle app è quello del portale gtk, non nautilus.
-    # Mod+Shift+E resta la ricerca file; Mod+E apre il file manager.
+    # file manager: nautilus = "Files" in Spotlight, as on the desktop PC
+    # (Mod+E). The apps' file picker is the gtk portal's, not nautilus.
+    # Mod+Shift+E remains the file search; Mod+E opens the file manager.
     nautilus
-    # archivi: ark, e nautilus li apre da lì. file-roller sarebbe l'alternativa GNOME.
+    # archives: ark, and nautilus opens them from there. file-roller would
+    # be the GNOME alternative.
     kdePackages.ark
   ];
 
-  # ══ GTK: icone Tela viola, Monaspace Argon, tema Tokyo-Night ════════
-  # Barra, rofi, notifiche e lock prendono i colori da home/palette.nix;
-  # per le app GTK (nautilus in testa) il look del fisso viene da queste
-  # tre cose, che HM scrive in
-  # gtk-3.0/settings.ini, gtk-4.0/settings.ini + gtk.css, e in dconf
-  # (org/gnome/desktop/interface: le app GTK4 lo leggono via portale).
-  # hicolor (sopra) resta necessario: senza il suo index.theme nessuna
-  # icona per-app viene trovata, qualunque tema tu scelga.
+  # ══ GTK: purple Tela icons, Monaspace Argon, Tokyo-Night theme ══════
+  # Bar, rofi, notifications and lock take their colours from
+  # home/palette.nix; for GTK apps (nautilus first of all) the desktop PC's
+  # look comes from these three things, which HM writes to
+  # gtk-3.0/settings.ini, gtk-4.0/settings.ini + gtk.css, and to dconf
+  # (org/gnome/desktop/interface: GTK4 apps read it via the portal).
+  # hicolor (above) is still needed: without its index.theme no per-app
+  # icon is found, whichever theme you choose.
   gtk = {
     enable = true;
     theme = {
       name = "Tokyo-Night";
       package = tokyoNightGtk;
     };
-    # con stateVersion ≥ 26.05 gtk4 NON eredita gtk.theme: va detto
+    # with stateVersion ≥ 26.05 gtk4 does NOT inherit gtk.theme: it has to
+    # be spelled out
     gtk4.theme = {
       name = "Tokyo-Night";
       package = tokyoNightGtk;
     };
     iconTheme = {
       name = "Tela-circle-purple";
-      # il pacchetto di default costruisce solo la variante blu
+      # the default package only builds the blue variant
       package = pkgs.tela-circle-icon-theme.override { colorVariants = [ "purple" ]; };
     };
     font = {
@@ -116,14 +118,15 @@ in
       size = 10;
       package = pkgs.monaspace;
     };
-    colorScheme = "dark";   # prefer-dark, com'è nel dconf del fisso
+    colorScheme = "dark";   # prefer-dark, as in the desktop PC's dconf
   };
 
-  # GTK propaga già il font UI in dconf; questo copre il font monospace.
+  # GTK already propagates the UI font to dconf; this covers the
+  # monospace font.
   dconf.settings."org/gnome/desktop/interface".monospace-font-name = "${desktopFont} 10";
 
-  # Installa ENTRAMBI i plugin: la sola variabile QT_QPA_PLATFORMTHEME
-  # non basta.
+  # Installs BOTH plugins: the QT_QPA_PLATFORMTHEME variable alone is
+  # not enough.
   qt = {
     enable = true;
     platformTheme.name = "qtct";
@@ -131,44 +134,44 @@ in
     qt6ctSettings.Fonts = qtFonts;
   };
 
-  # ══ Cursore: Bibata-Modern-Ice a 20px, com'era su Arch ══════════════
-  # Il modulo lo propaga ovunque in un colpo: GTK (settings.ini), Qt/X11
-  # (~/.icons/default + XCURSOR_*), e mango (theme.conf generato da
-  # home/mango.nix con gli stessi valori). Niente pacchetti tema oltre a
-  # questo: è funzionale, come le icone.
+  # ══ Cursor: Bibata-Modern-Ice at 20px, as it was on Arch ════════════
+  # The module propagates it everywhere in one go: GTK (settings.ini),
+  # Qt/X11 (~/.icons/default + XCURSOR_*), and mango (theme.conf generated
+  # by home/mango.nix with the same values). No theme packages besides
+  # this one: it is functional, like the icons.
   home.pointerCursor = {
-    enable = true;   # HM recente lo vuole esplicito (altrimenti warning)
+    enable = true;   # recent HM wants it explicit (otherwise a warning)
     name = "Bibata-Modern-Ice";
     package = pkgs.bibata-cursors;
     size = 20;
     gtk.enable = true;
   };
 
-  # Le vecchie shell sono nella storia git: DMS fino al commit 66176da,
-  # Noctalia fino al passaggio a mango (ottobre 2026). Il loro stato
-  # locale in ~/.local/state non viene cancellato.
+  # The old shells are in the git history: DMS up to commit 66176da,
+  # Noctalia up to the move to mango (October 2026). Their local state
+  # in ~/.local/state is not deleted.
 
-  # Helium (input helium-flake nel flake.nix, modulo HM in sharedModules).
-  # Il wrapper aggiunge da solo --ozone-platform-hint=auto quando vede
-  # NIXOS_OZONE_WL, che il sistema esporta: wayland nativo, zero flag qui.
+  # Helium (helium-flake input in flake.nix, HM module in sharedModules).
+  # The wrapper adds --ozone-platform-hint=auto by itself when it sees
+  # NIXOS_OZONE_WL, which the system exports: native wayland, no flags here.
   programs.helium.enable = true;
 
-  # virt-manager: si connette a qemu:///system da solo, altrimenti la
-  # finestra è vuota. (richiede programs.dconf a sistema ✓)
+  # virt-manager: connects to qemu:///system by itself, otherwise the
+  # window is empty. (requires programs.dconf system-wide ✓)
   dconf.settings."org/virt-manager/virt-manager/connections" = {
     autoconnect = [ "qemu:///system" ];
     uris = [ "qemu:///system" ];
   };
 
-  # ══ Terminale ═══════════════════════════════════════════════════════
-  # kitty.conf lo GENERA home-manager da queste opzioni (non si può linkare
-  # il file com'era: HM scrive lui ~/.config/kitty/kitty.conf).
+  # ══ Terminal ════════════════════════════════════════════════════════
+  # home-manager GENERATES kitty.conf from these options (the file cannot
+  # be linked as it was: HM itself writes ~/.config/kitty/kitty.conf).
   programs.kitty = {
     enable = true;
     settings = {
-      # Il font per nome PostScript, inequivocabile: nixpkgs `monaspace`
-      # installa anche le varianti Var/Frozen/NF con lo stesso prefisso.
-      # (pacchetto a sistema in fonts.packages; `fc-list : postscriptname`)
+      # The font by PostScript name, unambiguous: nixpkgs `monaspace` also
+      # installs the Var/Frozen/NF variants with the same prefix.
+      # (system-wide package in fonts.packages; `fc-list : postscriptname`)
       font_family = "postscript_name=MonaspaceArgon-Regular";
       font_size = 9;
       enable_audio_bell = false;
@@ -180,31 +183,31 @@ in
     keybindings = {
       "shift+enter" = "send_text all \\e\\r";
     };
-    # il tema Tokyo Night Storm, com'era su Arch
+    # the Tokyo Night Storm theme, as it was on Arch
     extraConfig = "include theme.conf";
   };
   xdg.configFile."kitty/theme.conf".source = ../dotfiles/kitty/theme.conf;
 
-  # ══ Gli altri dotfiles ══════════════════════════════════════════════
-  # cava: solo il gradiente custom (il resto sono i default)
+  # ══ The other dotfiles ══════════════════════════════════════════════
+  # cava: only the custom gradient (the rest are the defaults)
   xdg.configFile."cava/config".source = ../dotfiles/cava/config;
 
-  # swappy: path assoluto → generato, così segue home.homeDirectory.
-  # (su Arch il formato era rimasto "espanso" da un salvataggio dalla GUI:
-  #  qui torna a essere un pattern strftime)
+  # swappy: absolute path → generated, so it follows home.homeDirectory.
+  # (on Arch the format had been left "expanded" by a save from the GUI:
+  #  here it goes back to being a strftime pattern)
   xdg.configFile."swappy/config".text = ''
     [Default]
     save_dir=${config.home.homeDirectory}/Pictures/Screenshots
     save_filename_format=%y%m%d_%Hh%Mm%Ss_screenshot.png
   '';
-  # la cartella deve esistere: la usano swappy e screenshot.sh
+  # the folder must exist: swappy and screenshot.sh use it
   home.file."Pictures/Screenshots/.keep".text = "";
 
   # hyprlock: home/lock.nix (Mod+L).
-  # fastfetch: dotfiles/fastfetch (config + immagini), wiring in shell.nix.
+  # fastfetch: dotfiles/fastfetch (config + images), wiring in shell.nix.
   # .gdbinit: in dev.nix 🚩
 
-  # ══ XDG: cartelle utente e app di default (era ~/.config/mimeapps.list) ══
+  # ══ XDG: user folders and default apps (was ~/.config/mimeapps.list) ═════
   xdg.userDirs = {
     enable = true;
     createDirectories = true;
@@ -219,10 +222,10 @@ in
       "x-scheme-handler/https"   = "librewolf.desktop";
       "x-scheme-handler/about"   = "librewolf.desktop";
       "x-scheme-handler/unknown" = "librewolf.desktop";
-      # cartelle → nautilus: lo usano le notifiche ("apri cartella" nei
-      # download), filesearch.sh e xdg-open. Senza, si aprono in kitty.
+      # folders → nautilus: the notifications ("open folder" on downloads),
+      # filesearch.sh and xdg-open use it. Without it, they open in kitty.
       "inode/directory"          = "org.gnome.Nautilus.desktop";
-      # PDF e fumetti → helium, come su Arch
+      # PDFs and comics → helium, as on Arch
       "application/pdf"               = "helium.desktop";
       "application/x-ext-pdf"         = "helium.desktop";
       "application/x-bzpdf"           = "helium.desktop";

@@ -104,7 +104,7 @@ class RetroSuiteTests(unittest.TestCase):
     def test_malformed_cue_encoding_is_reported_without_changing_file(self):
         cue = self.file("bad.cue", b'FILE "track\x81.bin" BINARY\n')
         before = cue.read_bytes()
-        with self.assertRaisesRegex(suite_module.SuiteError, "codifica"):
+        with self.assertRaisesRegex(suite_module.SuiteError, "encoding"):
             suite_module.validate_game_path("symphony", cue)
         self.assertEqual(cue.read_bytes(), before)
 
@@ -167,7 +167,7 @@ class RetroSuiteTests(unittest.TestCase):
         competing = suite_module.Suite()
 
         def while_running(*args, **kwargs):
-            with self.assertRaisesRegex(suite_module.SuiteError, "già aperto"):
+            with self.assertRaisesRegex(suite_module.SuiteError, "already open"):
                 competing.launch("super-metroid")
             return subprocess.CompletedProcess(args[0], 0)
 

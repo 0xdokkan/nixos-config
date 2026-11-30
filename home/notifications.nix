@@ -3,13 +3,13 @@
 let
   p = import ./palette.nix;
   inherit (osConfig.host) laptop;
-  # "36, 40, 59" per le variabili di swaync che vogliono il triplo RGB
+  # "36, 40, 59" for the swaync variables that want the RGB triplet
   triplet = hex: lib.concatMapStringsSep ", " (i: toString (lib.fromHexString (builtins.substring i 2 hex))) [ 0 2 4 ];
 in
 {
-  # ══ swaync: notifiche e centro di controllo (Mod+N, Mod+Shift+P) ═════
-  # I comandi dei pulsanti girano in `/bin/sh -c "..."`: niente doppi
-  # apici dentro. Chi apre un menu rofi chiude prima il pannello.
+  # ══ swaync: notifications and control centre (Mod+N, Mod+Shift+P) ════
+  # The buttons' commands run in `/bin/sh -c "..."`: no double quotes
+  # inside. Those that open a rofi menu close the panel first.
   services.swaync = {
     enable = true;
     settings = {
@@ -29,18 +29,18 @@ in
       timeout-low = 4;
       timeout-critical = 0;
       hide-on-action = true;
-      text-empty = "Nessuna notifica";
+      text-empty = "No notifications";
       widgets = [ "title" "dnd" "buttons-grid" "volume" ]
         ++ lib.optional laptop "backlight"
         ++ [ "mpris" "notifications" ];
       widget-config = {
         notifications.vexpand = true;
         title = {
-          text = "Notifiche";
+          text = "Notifications";
           clear-all-button = true;
-          button-text = "Pulisci";
+          button-text = "Clear";
         };
-        dnd.text = "Non disturbare";
+        dnd.text = "Do not disturb";
         volume.label = "󰕾";
         backlight = {
           label = "󰃠";
@@ -67,8 +67,8 @@ in
         };
       };
     };
-    # Lo stile di swaync più i colori Tokyo Night Storm: le sue variabili
-    # CSS sono tutte qui, il resto del file di default resta valido.
+    # swaync's own style plus the Tokyo Night Storm colours: its CSS
+    # variables are all here, the rest of the default file still applies.
     style = ''
       @import url("file://${pkgs.swaynotificationcenter}/etc/xdg/swaync/style.css");
 
@@ -105,7 +105,7 @@ in
     '';
   };
 
-  # ══ swayosd: volume e luminosità a schermo (i bind in binds.conf) ════
+  # ══ swayosd: on-screen volume and brightness (binds in binds.conf) ═══
   services.swayosd = {
     enable = true;
     stylePath = pkgs.writeText "swayosd.css" ''

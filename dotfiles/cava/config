@@ -1,6 +1,6 @@
-## cava — solo la parte personalizzata rispetto ai default
-## (il file di Arch era il template completo con tutto commentato +
-##  questo gradiente in fondo; il resto dei valori è il default di cava)
+## cava — only what is customised compared to the defaults
+## (the Arch file was the full template with everything commented out +
+##  this gradient at the bottom; the other values are cava's defaults)
 
 [color]
 gradient = 1

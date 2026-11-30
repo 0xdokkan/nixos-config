@@ -11,7 +11,7 @@ in
 
   xdg.desktopEntries.retro-suite = {
     name = "Retro Suite";
-    comment = "Metroid Zero Mission, Symphony of the Night e Super Metroid";
+    comment = "Metroid Zero Mission, Symphony of the Night and Super Metroid";
     exec = "${suite}/bin/retro-suite";
     icon = "applications-games";
     terminal = false;

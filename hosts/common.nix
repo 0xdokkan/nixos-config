@@ -1,20 +1,21 @@
 # ╔════════════════════════════════════════════════════════════════════╗
-# ║  Tutto ciò che è UGUALE su armoredcoreVIP (portatile) e             ║
-# ║  armoredcoreVIF (fisso).                                           ║
-# ║  Le differenze (CPU, GPU, batteria) stanno in hosts/<nome>/.       ║
+# ║  Everything that is THE SAME on armoredcoreVIP (laptop) and        ║
+# ║  armoredcoreVIF (desktop).                                         ║
+# ║  The differences (CPU, GPU, battery) live in hosts/<name>/.        ║
 # ╚════════════════════════════════════════════════════════════════════╝
 { config, pkgs, ... }:
 
 let
-  # ══ Il tema di SDDM ══════════════════════════════════════════════════
-  # Su Arch c'era "Candy" (Sugar Candy di HyDE), che è Qt5: SDDM in nixpkgs
-  # da 25.11 è solo Qt6 e non lo carica. sddm-astronaut DISCENDE da Sugar
-  # Candy, è Qt6 ed è in nixpkgs: gli passiamo lo stesso sfondo e le stesse
-  # impostazioni di Candy (theme.conf di Arch) e il risultato è quello.
+  # ══ The SDDM theme ═══════════════════════════════════════════════════
+  # On Arch there was "Candy" (HyDE's Sugar Candy), which is Qt5: SDDM in
+  # nixpkgs has been Qt6-only since 25.11 and does not load it.
+  # sddm-astronaut DESCENDS from Sugar Candy, is Qt6 and is in nixpkgs: we
+  # pass it the same background and the same settings as Candy (the
+  # theme.conf from Arch) and the result is the same.
   sddmTheme = pkgs.sddm-astronaut.override {
     embeddedTheme = "astronaut";
     themeConfig = {
-      Background = "${../dotfiles/sddm/bg.png}";   # il bg.png di Candy
+      Background = "${../dotfiles/sddm/bg.png}";   # Candy's bg.png
       ScreenWidth = "1920";
       ScreenHeight = "1080";
       CropBackground = "true";
@@ -35,13 +36,13 @@ let
     };
   };
 
-  # ══ La sessione mango ════════════════════════════════════════════════
-  # Il .desktop di mango lancia solo `mango`: nessun target systemd parte
-  # e nessuno lo ferma all'uscita. Il target lo avvia la config di mango
-  # (exec_once=mango-session-start, home/mango.nix); questo wrapper fa la
-  # parte finale: quando mango esce ferma i servizi grafici (waybar,
-  # swaync, swayidle...) e pulisce l'ambiente, così il login successivo
-  # riparte da zero.
+  # ══ The mango session ════════════════════════════════════════════════
+  # mango's .desktop only runs `mango`: no systemd target is started and
+  # nobody stops it on exit. The target is started by the mango config
+  # (exec_once=mango-session-start, home/mango.nix); this wrapper does the
+  # final part: when mango exits it stops the graphical services (waybar,
+  # swaync, swayidle...) and cleans up the environment, so the next login
+  # starts from scratch.
   mangoSession = pkgs.writeShellApplication {
     name = "mango-session";
     runtimeInputs = [ pkgs.systemd ];
@@ -53,7 +54,7 @@ let
       exit "$status"
     '';
   };
-  # Lo stesso pacchetto mango, con la voce di SDDM che passa dal wrapper.
+  # The same mango package, with the SDDM entry going through the wrapper.
   mangoPackage = pkgs.symlinkJoin {
     name = "mango-session-${pkgs.mango.version}";
     paths = [ pkgs.mango mangoSession ];
@@ -66,17 +67,18 @@ let
     passthru.providedSessions = [ "mango" ];
   };
 
-  # ══ La chiave dei segreti di libvirt, senza TPM ══════════════════════
-  # libvirt la crea con `systemd-creds encrypt` e i default: se c'è un
-  # TPM, la chiave resta legata al TPM. Basta il Security Chip spento o
-  # un aggiornamento del BIOS (cambiano i PCR) e libvirtd non parte più
-  # (status=243/CREDENTIALS: successo sul T470s dal 24 ottobre 2026, e
-  # ogni switch finiva con "failed (status 4)"). Questa versione usa
-  # solo la chiave dell'host in /var/lib/systemd/credential.secret.
-  # In /var/lib/libvirt/secrets c'era solo la chiave, nessun segreto:
-  # legarla al TPM non proteggeva niente e rendeva fragile libvirtd.
-  # Il check system-baseline nel flake controlla che l'unità upstream
-  # scriva ancora lo stesso file con lo stesso nome.
+  # ══ The libvirt secrets key, without the TPM ═════════════════════════
+  # libvirt creates it with `systemd-creds encrypt` and the defaults: if
+  # there is a TPM, the key stays bound to the TPM. All it takes is the
+  # Security Chip switched off or a BIOS update (the PCRs change) and
+  # libvirtd no longer starts (status=243/CREDENTIALS: this happened on
+  # the T470s from 24 October 2026, and every switch ended with
+  # "failed (status 4)"). This version uses only the host key in
+  # /var/lib/systemd/credential.secret.
+  # /var/lib/libvirt/secrets held only the key, no secrets: binding it
+  # to the TPM protected nothing and made libvirtd fragile.
+  # The system-baseline check in the flake verifies that the upstream
+  # unit still writes the same file with the same name.
   libvirtSecretKey = pkgs.writeShellScript "virt-secret-init-encryption-host-key" ''
     set -o errexit -o nounset -o pipefail
     ${pkgs.coreutils}/bin/dd if=/dev/random status=none bs=32 count=1 \
@@ -85,89 +87,90 @@ let
   '';
 in
 {
-  imports = [ ./options.nix ];   # host.laptop: lo dichiara ogni host
+  imports = [ ./options.nix ];   # host.laptop: every host declares it
 
-  # ══ Nix stesso ══════════════════════════════════════════════════════
+  # ══ Nix itself ══════════════════════════════════════════════════════
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   nixpkgs.config.allowUnfree = true;   # discord, steam, obsidian, claude-code, nvidia...
-  # Cache pubblicata da Numtide per llm-agents: evita di compilare Codex.
-  # È una fonte di binari fidata aggiuntiva, con verifica della firma.
+  # Cache published by Numtide for llm-agents: it saves compiling Codex.
+  # It is one more trusted source of binaries, with signature verification.
   nix.settings.extra-substituters = [ "https://cache.numtide.com" ];
   nix.settings.extra-trusted-public-keys = [
     "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
   ];
-  # Il sistema viene dal flake: il canale "nixos" che l'installer lascia
-  # a root è vecchio e nessuno lo usa. `nix-shell -p` e `nixpkgs#...`
-  # puntano già al nixpkgs del flake.lock (registry e NIX_PATH).
+  # The system comes from the flake: the "nixos" channel the installer
+  # leaves to root is old and nobody uses it. `nix-shell -p` and
+  # `nixpkgs#...` already point to the nixpkgs in flake.lock (registry
+  # and NIX_PATH).
   nix.channel.enable = false;
 
-  # ══ Pulizia automatica dello store ══════════════════════════════════
-  # Ogni rebuild lascia la generazione precedente (è il rollback). Senza
-  # questo, /nix/store cresce per sempre. Ogni settimana: via le
-  # generazioni più vecchie di 14 giorni, poi gc di ciò che nessuno usa più.
-  # (La generazione ATTIVA e quelle recenti restano sempre.)
+  # ══ Automatic store clean-up ════════════════════════════════════════
+  # Every rebuild leaves the previous generation behind (that is the
+  # rollback). Without this, /nix/store grows forever. Every week:
+  # generations older than 14 days go, then a gc of what nobody uses any
+  # more. (The ACTIVE generation and the recent ones always stay.)
   nix.gc = {
     automatic = true;
     dates = "weekly";
     options = "--delete-older-than 14d";
-    persistent = true;   # se il pc era spento al momento giusto, lo fa al boot
+    persistent = true;   # if the PC was off when it was due, it runs at boot
   };
-  # Deduplica i file identici nello store con hardlink: 20-30% di spazio
+  # Deduplicates identical store files with hardlinks: saves 20-30% of space
   nix.settings.auto-optimise-store = true;
-  # Pulizia a mano, quando vuoi:
-  #   sudo nix-collect-garbage --delete-older-than 7d   (o -d = tutte tranne l'attiva)
+  # Clean-up by hand, whenever you like:
+  #   sudo nix-collect-garbage --delete-older-than 7d   (or -d = all but the active one)
 
   # ══ Boot ════════════════════════════════════════════════════════════
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
-  # Nel menu di boot al massimo 10 generazioni: il file /boot è piccolo (1 GB)
-  # e ogni voce porta con sé kernel + initrd. La gc sopra fa il resto.
+  # At most 10 generations in the boot menu: /boot is small (1 GB) and
+  # every entry carries its own kernel + initrd. The gc above does the rest.
   boot.loader.systemd-boot.configurationLimit = 10;
-  # Niente modifica della riga del kernel dal menu: con l'editor acceso
-  # (il default di NixOS) basta aggiungere init=/bin/sh per avere una
-  # shell root senza password. Il rollback resta: si sceglie una
-  # generazione dal menu, non serve modificarla.
+  # No editing of the kernel command line from the menu: with the editor
+  # on (the NixOS default) adding init=/bin/sh is enough to get a root
+  # shell without a password. Rollback is still there: you pick a
+  # generation from the menu, there is no need to edit it.
   boot.loader.systemd-boot.editor = false;
 
-  # ══ Rete (l'hostName è per-host) ════════════════════════════════════
+  # ══ Network (the hostName is per-host) ══════════════════════════════
   networking.networkmanager.enable = true;
-  # Su Arch iwd è installato ma inattivo: NetworkManager usa wpa_supplicant.
-  # Se un giorno vuoi iwd, è una riga:
+  # On Arch iwd is installed but inactive: NetworkManager uses wpa_supplicant.
+  # If one day you want iwd, it is one line:
   # networking.networkmanager.wifi.backend = "iwd";
   networking.firewall.enable = true;
 
-  # ══ Localizzazione ══════════════════════════════════════════════════
+  # ══ Localisation ════════════════════════════════════════════════════
   time.timeZone = "Europe/Rome";
   i18n.defaultLocale = "en_US.UTF-8";
-  # Layout tastiera: services.xserver.xkb.layout, per-host (il fisso ha il
-  # default "us", il portatile "it"). La console lo deriva da lì:
+  # Keyboard layout: services.xserver.xkb.layout, per-host (the desktop has
+  # the default "us", the laptop "it"). The console derives it from there:
   console.useXkbConfig = true;
 
-  # ══ Utente ══════════════════════════════════════════════════════════
+  # ══ User ════════════════════════════════════════════════════════════
   users.users.dokkan = {
     isNormalUser = true;
     description = "Dokkan";
     extraGroups = [
       "wheel"
       "networkmanager"
-      "wireshark"     # cattura pacchetti senza root (programs.wireshark sotto)
-      "docker"        # = root sul container host, ricordatelo 😄
-      "libvirtd"      # virt-manager su qemu:///system senza password
+      "wireshark"     # packet capture without root (programs.wireshark below)
+      "docker"        # = root on the container host, remember that 😄
+      "libvirtd"      # virt-manager on qemu:///system without a password
     ];
     shell = pkgs.zsh;
-    initialPassword = "cambiami";   # ← primo login: `passwd`!
-    # chi può entrare via ssh: SOLO chi ha la privata di questa .pub
-    # (la .pub è pubblica per definizione, committarla è ok; la privata
-    #  la porti tu in ~/.ssh delle nuove macchine, o ne generi una nuova
-    #  e aggiungi qui la sua .pub)
+    initialPassword = "cambiami";   # ← first login: `passwd`!
+    # who can get in over ssh: ONLY whoever holds this .pub's private key
+    # (the .pub is public by definition, committing it is fine; the private
+    #  key you bring yourself to ~/.ssh on new machines, or you generate a
+    #  new one and add its .pub here)
     openssh.authorizedKeys.keyFiles = [ ../dotfiles/ssh/id_ed25519.pub ];
   };
-  programs.zsh.enable = true;   # la login shell va dichiarata a sistema
-                                # (finisce in /etc/shells); la CONFIG è in home/
+  programs.zsh.enable = true;   # the login shell must be declared system-wide
+                                # (ends up in /etc/shells); the CONFIG is in home/
 
-  # ══ SSH in ingresso ═════════════════════════════════════════════════
-  # Apre la 22 nel firewall da solo. Niente password: un laptop in wifi
-  # pubblico con PasswordAuthentication sarebbe un bersaglio per i bot.
+  # ══ Incoming SSH ════════════════════════════════════════════════════
+  # Opens port 22 in the firewall by itself. No passwords: a laptop on
+  # public wifi with PasswordAuthentication would be a target for bots.
   services.openssh = {
     enable = true;
     settings = {
@@ -178,59 +181,59 @@ in
   };
 
   # ══ Desktop: mango + SDDM ═══════════════════════════════════════════
-  # programs.mango porta con sé: la sessione per SDDM (qui col wrapper
-  # mango-session, vedi sopra) e i portali wlr (screenshot e condivisione
-  # schermo) + gtk (tutto il resto). XWayland è dentro mango.
-  # Barra, notifiche, lock e il resto del desktop stanno in home/ e
-  # partono con graphical-session.target.
+  # programs.mango brings with it: the session for SDDM (here with the
+  # mango-session wrapper, see above) and the wlr portals (screenshots and
+  # screen sharing) + gtk (everything else). XWayland is inside mango.
+  # Bar, notifications, lock and the rest of the desktop live in home/ and
+  # start with graphical-session.target.
   programs.mango = {
     enable = true;
     package = mangoPackage;
   };
 
-  # Password, chiavi SSH e segreti delle app; si sblocca al login di SDDM.
-  # (Con niri lo accendeva programs.niri, mango non lo fa.)
+  # Passwords, SSH keys and app secrets; it unlocks at the SDDM login.
+  # (With niri, programs.niri turned it on; mango does not.)
   services.gnome.gnome-keyring.enable = true;
 
-  # gvfs per Nautilus: Cestino, telefoni (MTP), smb:// e sftp://. Senza,
-  # il Cestino nella barra laterale non si apre e "Altre posizioni" non
-  # monta niente.
+  # gvfs for Nautilus: Trash, phones (MTP), smb:// and sftp://. Without
+  # it, the Trash in the sidebar does not open and "Other Locations"
+  # mounts nothing.
   services.gvfs.enable = true;
 
-  # Lo stack PAM per hyprlock (il lock, configurato in home/). Non uso
-  # programs.hyprlock perché accenderebbe anche hypridle: l'idle lo
-  # gestiscono swayidle e home/idle.py.
+  # The PAM stack for hyprlock (the lock, configured in home/). I do not
+  # use programs.hyprlock because it would turn on hypridle too: idle is
+  # handled by swayidle and home/idle.py.
   security.pam.services.hyprlock = { };
 
-  # UPower serve ai profili idle (AC/batteria), anche sul fisso (che senza
-  # batterie viene trattato come alimentato da rete).
+  # The idle profiles (AC/battery) need UPower, on the desktop too (which,
+  # having no batteries, is treated as running on mains power).
   services.upower.enable = true;
 
   services.displayManager.sddm = {
     enable = true;
     wayland.enable = true;
-    theme = "sddm-astronaut-theme";   # = sddmTheme (in systemPackages sotto)
-    # i moduli QML che il tema importa devono stare nel path del greeter
+    theme = "sddm-astronaut-theme";   # = sddmTheme (in systemPackages below)
+    # the QML modules the theme imports must be in the greeter's path
     extraPackages = with pkgs.kdePackages; [ qtsvg qtmultimedia qtvirtualkeyboard ];
   };
 
-  security.polkit.enable = true;   # l'agent (polkit-gnome) è in home/, il demone è qui
-  programs.dconf.enable = true;    # serve a HM dconf.settings (virt-manager)
+  security.polkit.enable = true;   # the agent (polkit-gnome) is in home/, the daemon here
+  programs.dconf.enable = true;    # needed by HM dconf.settings (virt-manager)
 
-  # Profili energetici (powerprofilesctl). Sul portatile, se un giorno
-  # attivi TLP, SPEGNI questo: sono in conflitto.
+  # Power profiles (powerprofilesctl). On the laptop, if one day you
+  # enable TLP, turn this OFF: they conflict.
   services.power-profiles-daemon.enable = true;
 
-  # Le app Electron (discord, obsidian, webcord...) in wayland nativo.
-  # Sostituisce i vari ~/.config/*-flags.conf di Arch. Lo legge anche il
-  # wrapper di helium.
-  # mango-session-start importa l'ambiente prima di avviare i servizi
-  # utente: queste variabili arrivano anche a waybar, rofi e alle app.
+  # Electron apps (discord, obsidian, webcord...) on native wayland.
+  # Replaces the various ~/.config/*-flags.conf files from Arch. The
+  # helium wrapper reads it too.
+  # mango-session-start imports the environment before starting the user
+  # services: these variables reach waybar, rofi and the apps too.
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";
     QT_QPA_PLATFORM = "wayland;xcb";
-    # Come qt.platformTheme.name = "qtct" in home/desktop.nix:
-    # qt5ct è anche l'alias riconosciuto dal plugin Qt6 di qt6ct.
+    # Like qt.platformTheme.name = "qtct" in home/desktop.nix:
+    # qt5ct is also the alias recognised by qt6ct's Qt6 plugin.
     QT_QPA_PLATFORMTHEME = "qt5ct";
     QT_WAYLAND_DISABLE_WINDOWDECORATION = "1";
     QT_AUTO_SCREEN_SCALE_FACTOR = "1";
@@ -238,9 +241,9 @@ in
     GDK_SCALE = "1";
   };
 
-  # Le app con Terminal=true nel .desktop (nvim.desktop, htop...) aperte
-  # da Nautilus/xdg-open: GLib non conosce kitty e cerca prima
-  # xdg-terminal-exec. Senza, "apri con nvim" non trova un terminale.
+  # Apps with Terminal=true in their .desktop (nvim.desktop, htop...)
+  # opened from Nautilus/xdg-open: GLib does not know kitty and looks for
+  # xdg-terminal-exec first. Without it, "open with nvim" finds no terminal.
   xdg.terminal-exec = {
     enable = true;
     settings.default = [ "kitty.desktop" ];
@@ -250,69 +253,70 @@ in
     vim
     wget
     git
-    man-pages            # man 2 open, man 3 printf: syscall e libc
-    man-pages-posix      # man 3p ...: le pagine POSIX
-    sddmTheme            # SDDM cerca i temi in /run/current-system/sw/share/sddm/themes
+    man-pages            # man 2 open, man 3 printf: syscalls and libc
+    man-pages-posix      # man 3p ...: the POSIX pages
+    sddmTheme            # SDDM looks for themes in /run/current-system/sw/share/sddm/themes
   ];
-  # Le man page "da programmatore" (sezione 3 e simili) dei pacchetti di
-  # sistema. Le man page dei toolchain arrivano con le devshell.
+  # The "programmer's" man pages (section 3 and the like) of the system
+  # packages. The toolchains' man pages come with the devshells.
   documentation.dev.enable = true;
 
-  # ══ Audio (tutta la pila pipewire di Arch → questo blocco) ══════════
+  # ══ Audio (Arch's whole pipewire stack → this block) ════════════════
   security.rtkit.enable = true;
   services.pipewire = {
     enable = true;
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    # jack.enable non c'è più: da NixOS 27.05 è deprecato, perché metteva le
-    # librerie JACK di pipewire in LD_LIBRARY_PATH per tutta la sessione
-    # (anche per i binari scaricati che partono con nix-ld). Un'app JACK
-    # si lancia con il wrapper:
+    # jack.enable is gone: it is deprecated since NixOS 27.05, because it
+    # put pipewire's JACK libraries in LD_LIBRARY_PATH for the whole session
+    # (also for downloaded binaries that start through nix-ld). A JACK app
+    # is launched with the wrapper:
     #   nix shell nixpkgs#pipewire.jack -c pw-jack <app>
   };
 
-  # ══ Hardware comune ═════════════════════════════════════════════════
+  # ══ Shared hardware ═════════════════════════════════════════════════
   hardware.bluetooth.enable = true;
-  services.udisks2.enable = true;      # il demone; udiskie (client) è in home/
+  services.udisks2.enable = true;      # the daemon; udiskie (client) is in home/
   zramSwap.enable = true;
-  # RAM finita: earlyoom chiude il processo più grosso prima che tutto si
-  # blocchi, con una notifica (systembus-notify, parte con la sessione).
-  # systemd-oomd è già attivo, ma con i default di NixOS non sorveglia
-  # niente; accenderlo sulle sessioni utente non va bene qui: le app
-  # aperte da mango stanno tutte nello scope della sessione, e oomd
-  # chiuderebbe lo scope intero, cioè mango con tutte le finestre.
+  # Out of RAM: earlyoom kills the biggest process before everything
+  # freezes, with a notification (systembus-notify, started with the
+  # session). systemd-oomd is already active, but with the NixOS defaults
+  # it watches nothing; turning it on for user sessions is no good here:
+  # the apps opened from mango all sit in the session scope, and oomd
+  # would kill the whole scope, i.e. mango with all its windows.
   services.earlyoom = {
     enable = true;
     enableNotifications = true;
   };
-  # La GPU (Intel o nvidia) è per-host; questo è il pezzo in comune:
+  # The GPU (Intel or nvidia) is per-host; this is the shared part:
   hardware.graphics.enable = true;
-  hardware.graphics.enable32Bit = true;   # steam e i giochi a 32 bit
+  hardware.graphics.enable32Bit = true;   # steam and 32-bit games
 
   # ══ Steam ═══════════════════════════════════════════════════════════
-  # (dontkillsteam.sh su Mod+Q lo manda in tray invece di chiuderlo)
+  # (dontkillsteam.sh on Mod+Q sends it to the tray instead of closing it)
   programs.steam.enable = true;
-  # GameMode di Feral: governor della CPU e priorità mentre un gioco gira.
-  # Su Steam, nelle opzioni di avvio: `gamemoderun %command%`. Non è la
-  # modalità gioco di mango (Mod+Alt+G, gaming.conf), che toglie gap,
-  # animazioni e blur: le due cose si sommano.
+  # Feral's GameMode: CPU governor and priorities while a game is running.
+  # In Steam, in the launch options: `gamemoderun %command%`. It is not
+  # mango's game mode (Mod+Alt+G, gaming.conf), which removes gaps,
+  # animations and blur: the two add up.
   programs.gamemode.enable = true;
 
-  # ══ Container e VM ══════════════════════════════════════════════════
+  # ══ Containers and VMs ══════════════════════════════════════════════
   virtualisation.docker = {
     enable = true;
-    # dockerd parte via socket al primo comando `docker`, non a ogni boot.
-    # (I container con --restart=always però non ripartono da soli al boot.)
+    # dockerd starts via its socket at the first `docker` command, not at
+    # every boot. (Containers with --restart=always, though, do not come
+    # back by themselves at boot.)
     enableOnBoot = false;
-    # Le porte pubblicate (-p 8080:80) scrivono regole iptables proprie e
-    # scavalcano il firewall di NixOS: di default ascoltano solo in locale.
-    # Per esporne una alla rete apposta: -p 0.0.0.0:8080:80
+    # Published ports (-p 8080:80) write their own iptables rules and
+    # bypass the NixOS firewall: by default they listen on localhost only.
+    # To expose one to the network on purpose: -p 0.0.0.0:8080:80
     daemon.settings.ip = "127.0.0.1";
-    # Ogni settimana `docker system prune`: container fermi, immagini
-    # senza tag, reti inutilizzate e cache di build (le immagini con un
-    # tag restano). Come nix.gc per lo store. Se dockerd era spento, la
-    # pulizia lo avvia.
+    # Every week `docker system prune`: stopped containers, untagged
+    # images, unused networks and build cache (images with a tag stay).
+    # Like nix.gc for the store. If dockerd was not running, the clean-up
+    # starts it.
     autoPrune = {
       enable = true;
       dates = "weekly";
@@ -320,14 +324,14 @@ in
   };
   virtualisation.libvirtd = {
     enable = true;
-    qemu.swtpm.enable = true;   # TPM emulato: serve alle VM Windows 11
+    qemu.swtpm.enable = true;   # emulated TPM: Windows 11 VMs need it
   };
-  # Le chiavette USB dentro le VM di virt-manager (SPICE), senza root.
+  # USB sticks inside virt-manager's VMs (SPICE), without root.
   virtualisation.spiceUSBRedirection.enable = true;
-  programs.virt-manager.enable = true;   # la GUI; la connessione è in home/
-  # La chiave dei segreti senza TPM (libvirtSecretKey, in cima al file).
-  # Vale solo quando la chiave viene creata: l'unità parte solo se il
-  # file non esiste. Per rigenerare una chiave rimasta legata al TPM:
+  programs.virt-manager.enable = true;   # the GUI; the connection is in home/
+  # The secrets key without the TPM (libvirtSecretKey, at the top of the
+  # file). It only applies when the key is created: the unit runs only if
+  # the file does not exist. To regenerate a key still bound to the TPM:
   #   sudo mv /var/lib/libvirt/secrets/secrets-encryption-key{,.prev}
   #   sudo systemctl restart virt-secret-init-encryption libvirtd
   systemd.services.virt-secret-init-encryption.serviceConfig.ExecStart =
@@ -336,48 +340,47 @@ in
   # ══ VPN ═════════════════════════════════════════════════════════════
   services.mullvad-vpn = {
     enable = true;
-    gui.enable = true;   # il default è solo daemon + CLI
+    gui.enable = true;   # the default is daemon + CLI only
   };
-  # ZeroTier: rete virtuale tra i propri pc (o con gli amici). Il demone
-  # apre da solo la porta UDP 9993; a una rete ci si unisce una volta:
-  #   sudo zerotier-cli join <id-rete>   (e la si autorizza da my.zerotier.com)
+  # ZeroTier: a virtual network between your own PCs (or with friends).
+  # The daemon opens UDP port 9993 by itself; you join a network once:
+  #   sudo zerotier-cli join <network-id>   (and authorise it from my.zerotier.com)
   services.zerotierone.enable = true;
 
-  # ══ Salute del disco e firmware ═════════════════════════════════════
-  # Gli avvisi SMART arrivano anche come notifica desktop (swaync), via
-  # systembus-notify: lo stesso canale delle notifiche di earlyoom, che
-  # lo accende. I due moduli devono essere d'accordo, altrimenti la
-  # valutazione fallisce ("conflicting definition values"). Il bus di
-  # sistema accetta notifiche da qualunque utente locale: qui ci sei
-  # solo tu.
+  # ══ Disk health and firmware ════════════════════════════════════════
+  # SMART warnings also arrive as desktop notifications (swaync), via
+  # systembus-notify: the same channel as the earlyoom notifications
+  # (earlyoom turns it on). The two modules must agree, otherwise the
+  # evaluation fails ("conflicting definition values"). The system bus
+  # accepts notifications from any local user: here there is only you.
   services.smartd = {
     enable = true;
     notifications.systembus-notify.enable = true;
   };
-  # Aggiornamenti firmware da LVFS (BIOS/EC del T470s, SSD, periferiche):
+  # Firmware updates from LVFS (the T470s BIOS/EC, SSDs, peripherals):
   #   fwupdmgr refresh && fwupdmgr get-updates && fwupdmgr update
   services.fwupd.enable = true;
 
-  # ══ Il salva-CTF: i binari FHS scaricati partono 🚩 ═════════════════
+  # ══ The CTF lifesaver: downloaded FHS binaries just run 🚩 ══════════
   programs.nix-ld.enable = true;
 
-  # wireshark (GUI) con dumpcap setuid + gruppo: su Arch c'era wireshark-qt.
-  # termshark/tshark stanno nella devshell ctf.
+  # wireshark (GUI) with setuid dumpcap + group: on Arch it was wireshark-qt.
+  # termshark/tshark live in the ctf devshell.
   programs.wireshark = {
     enable = true;
     package = pkgs.wireshark;
   };
 
-  # ══ Font ════════════════════════════════════════════════════════════
+  # ══ Fonts ═══════════════════════════════════════════════════════════
   fonts.packages = with pkgs; [
-    monaspace                    # Monaspace Argon: desktop, login e kitty
-    nerd-fonts.jetbrains-mono    # era ttf-jetbrains-mono-nerd (solo il font!)
-    nerd-fonts.symbols-only      # era ttf-nerd-fonts-symbols: p10k è in
-                                 # modalità nerdfont-complete e Monaspace
-                                 # non ha i glifi → fallback via fontconfig
-    noto-fonts-color-emoji       # ttf-apple-emoji non è in nixpkgs
-                                 # (licenza Apple), questo è lo standard
-    noto-fonts                   # fallback per i caratteri mancanti
+    monaspace                    # Monaspace Argon: desktop, login and kitty
+    nerd-fonts.jetbrains-mono    # was ttf-jetbrains-mono-nerd (just the font!)
+    nerd-fonts.symbols-only      # was ttf-nerd-fonts-symbols: p10k is in
+                                 # nerdfont-complete mode and Monaspace
+                                 # lacks the glyphs → fallback via fontconfig
+    noto-fonts-color-emoji       # ttf-apple-emoji is not in nixpkgs
+                                 # (Apple licence), this is the standard
+    noto-fonts                   # fallback for missing characters
   ];
   fonts.fontconfig.defaultFonts = {
     sansSerif = [ "Monaspace Argon" "Noto Sans" ];
@@ -385,12 +388,13 @@ in
     emoji = [ "Noto Color Emoji" ];
   };
 
-  # ══ Rimandati di proposito ══════════════════════════════════════════
-  # services.flatpak.enable = true;   # su Arch c'era, ma quasi tutto è in nixpkgs
-  # (postgresql: NO — vive nelle devshell per-progetto, come deciso!)
-  # services.printing.enable = true;  # stampa; per le stampanti di rete senza
-  #                                   # driver anche services.avahi (nssmdns4)
-  # Backup: ancora niente. services.restic.backups su un disco esterno,
-  # oppure Syncthing tra i due pc passando da ZeroTier.
-  # proton-ge-bin: programs.steam.extraCompatPackages, se un gioco lo chiede.
+  # ══ Postponed on purpose ════════════════════════════════════════════
+  # services.flatpak.enable = true;   # it was there on Arch, but almost
+  #                                   # everything is in nixpkgs
+  # (postgresql: NO — it lives in the per-project devshells, as decided!)
+  # services.printing.enable = true;  # printing; for driverless network
+  #                                   # printers also services.avahi (nssmdns4)
+  # Backups: nothing yet. services.restic.backups to an external disk,
+  # or Syncthing between the two PCs going through ZeroTier.
+  # proton-ge-bin: programs.steam.extraCompatPackages, if a game asks for it.
 }

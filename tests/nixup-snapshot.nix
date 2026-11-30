@@ -1,15 +1,15 @@
-# Lo snapshot di nixup, con il Nix VERO: tests/nixup.py usa un Nix finto e
-# non può accorgersi che quello vero ha cambiato comportamento. È successo
-# con Nix 2.35 (novembre 2026): `nix flake metadata` ha smesso di creare
-# nello store il percorso che annuncia, e il nixup appena installato si
-# fermava prima di verificare qualunque cosa.
+# The nixup snapshot, with the REAL Nix: tests/nixup.py uses a fake Nix and
+# cannot notice that the real one has changed behaviour. It happened with
+# Nix 2.35 (November 2026): `nix flake metadata` stopped creating in the
+# store the path it announces, and the freshly installed nixup stopped
+# before checking anything.
 #
-# Qui gira la riga vera di home/nixup.sh, presa dallo script e non
-# ricopiata, con il Nix del flake.lock: il percorso che restituisce deve
-# esistere e contenere il repository com'è in quel momento, sia da un
-# checkout pulito (nixup, nixup ai) sia con modifiche non committate
-# (nixup apply). Il Nix è quello nuovo, ma il check lo lancia il nixup
-# vecchio prima dello switch: se si rompe, lo si scopre lì.
+# Here the real line of home/nixup.sh runs, taken from the script and not
+# copied, with the Nix of flake.lock: the path it returns must exist and
+# contain the repository as it is at that moment, both from a clean
+# checkout (nixup, nixup ai) and with uncommitted changes (nixup apply).
+# The Nix is the new one, but the check is run by the old nixup before
+# the switch: if it breaks, that is where you find out.
 { pkgs, script ? ../home/nixup.sh }:
 
 pkgs.runCommand "nixup-snapshot-checked" {
@@ -17,11 +17,11 @@ pkgs.runCommand "nixup-snapshot-checked" {
 } ''
   export HOME=$TMPDIR/home
   mkdir -p "$HOME"
-  # Uno store scrivibile dentro la sandbox: i percorsi restano
-  # /nix/store/..., i file stanno sotto $root.
+  # A writable store inside the sandbox: the paths stay
+  # /nix/store/..., the files are under $root.
   root=$TMPDIR/root
   export NIX_REMOTE="local?root=$root"
-  # Senza rete: niente registro globale dei flake da scaricare.
+  # No network: no global flake registry to download.
   NIX_CONFIG=$(printf '%s\n' 'experimental-features = nix-command flakes' 'flake-registry = ')
   export NIX_CONFIG
 
@@ -35,29 +35,29 @@ pkgs.runCommand "nixup-snapshot-checked" {
   git commit -qm 'test fixture'
 
   command=$(grep -m1 '^snapshot=$(nix flake ' ${script})
-  echo "da nixup.sh: $command"
+  echo "from nixup.sh: $command"
 
   take() {
     snapshot=
     eval "$command"
     case $snapshot in
       /nix/store/*) ;;
-      *) echo "non è un percorso dello store: '$snapshot'" >&2; exit 1 ;;
+      *) echo "not a store path: '$snapshot'" >&2; exit 1 ;;
     esac
     if [ ! -f "$root$snapshot/flake.nix" ]; then
-      echo "Nix ha restituito $snapshot, ma nello store non c'è" >&2
+      echo "Nix returned $snapshot, but it is not in the store" >&2
       exit 1
     fi
   }
 
   take
   clean=$snapshot
-  ! grep -q 'non committata' "$root$snapshot/flake.nix"
+  ! grep -q 'uncommitted' "$root$snapshot/flake.nix"
 
-  echo '# modifica non committata' >> flake.nix
+  echo '# uncommitted change' >> flake.nix
   take
   test "$snapshot" != "$clean"
-  grep -q 'non committata' "$root$snapshot/flake.nix"
+  grep -q 'uncommitted' "$root$snapshot/flake.nix"
 
   touch "$out"
 ''

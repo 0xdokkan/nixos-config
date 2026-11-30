@@ -1,5 +1,5 @@
--- Test isolati del nostro override: nessun avvio di Neovim/Lazy/Mason,
--- nessun download, modifica del profilo o accesso a plugin dell'utente.
+-- Isolated tests of our override: no Neovim/Lazy/Mason startup, no
+-- download, profile change or access to the user's plugins.
 local config_path = assert(arg[1], "usage: lua tests/lazyvim-nix.lua PATH_TO_NIX_LUA")
 
 local function equal(actual, expected, message)
@@ -58,10 +58,10 @@ local function environment(options)
   return result
 end
 
--- Arch normale: nessun cambio a ordine PATH, Mason o bootstrap dei plugin.
+-- Plain Arch: no change to PATH order, Mason or plugin bootstrap.
 equal(next(environment()), nil)
 
--- NixOS: symlink del profilo risolti, tool mancanti lasciati a Mason.
+-- NixOS: profile symlinks resolved, missing tools left to Mason.
 local specs = environment({
   nixos = true,
   executables = {
@@ -76,9 +76,9 @@ local mason = { ensure_installed = { "stylua", "shfmt", "shellcheck", "cmakelang
 specs["mason-org/mason.nvim"].opts(nil, mason)
 equal(mason.PATH, "append")
 list_equal(mason.ensure_installed, { "shfmt", "shellcheck", "cmakelang", "codelldb", "unknown-tool" })
-specs["mason-org/mason.nvim"].opts(nil, {}) -- nessuna lista iniziale
+specs["mason-org/mason.nvim"].opts(nil, {}) -- no initial list
 
--- Devshell su Arch, anche con directory symlinkata e spazi nel PATH.
+-- Devshell on Arch, even with a symlinked directory and spaces in PATH.
 specs = environment({
   path = "/project with spaces/tools/bin:/usr/bin",
   realpaths = { ["/project with spaces/tools/bin"] = "/nix/store/project/bin" },
@@ -103,13 +103,13 @@ specs = environment({
   path = "/nix/store/devshell/bin:/usr/bin",
   executables = {
     ["lua-language-server"] = "/nix/store/lua/bin/lua-language-server",
-    nil_ls = "/nix/store/wrong-name/bin/nil_ls", -- il nome server NON è il comando
+    nil_ls = "/nix/store/wrong-name/bin/nil_ls", -- the server name is NOT the command
     nil_renamed = "/nix/store/nil/bin/nil_renamed",
     clangd = "/nix/store/clang/bin/clangd",
     ["pyright-langserver"] = "/nix/store/pyright/bin/pyright-langserver",
     ruff = "/nix/store/ruff/bin/ruff",
     zls = "/nix/store/zig/bin/zls",
-    gopls = "/usr/bin/gopls", -- Arch non viene spacciato per Nix
+    gopls = "/usr/bin/gopls", -- Arch is not passed off as Nix
     jdtls = "/nix/store/jdtls/bin/jdtls",
   },
   servers = {
@@ -155,9 +155,9 @@ equal(lsp.servers.custom.mason, nil)
 equal(lsp.servers.missing.mason, nil)
 equal(lsp.servers.disabled, false)
 equal(lsp.servers.rust_analyzer.enabled, false)
-specs["neovim/nvim-lspconfig"].opts(nil, {}) -- nessun server iniziale
+specs["neovim/nvim-lspconfig"].opts(nil, {}) -- no initial servers
 
--- Java: togli SOLO il riferimento aggiunto dall'extra al Lombok di Mason.
+-- Java: remove ONLY the reference the extra adds to Mason's Lombok.
 local nix_jdtls = "/nix/store/jdtls/bin/jdtls"
 specs = environment({ nixos = true, executables = { [nix_jdtls] = nix_jdtls } })
 local java = {

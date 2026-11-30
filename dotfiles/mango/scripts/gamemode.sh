@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
-# Mod+Alt+G: modalità gioco. mango carica gaming.conf, che include
-# config.conf e toglie gap, animazioni, blur e ombre; ripremendo torna a
-# config.conf. I file stanno nello store (read-only): non si copiano, si
-# dice a mango quale caricare con `mmsg dispatch load_config_file,FILE`.
+# Mod+Alt+G: game mode. mango loads gaming.conf, which includes
+# config.conf and removes gaps, animations, blur and shadows; pressing
+# again returns to config.conf. The files live in the store (read-only):
+# they are not copied, mango is told which one to load with
+# `mmsg dispatch load_config_file,FILE`.
 #
-# Lo stato è per istanza di mango (hash di MANGO_INSTANCE_SIGNATURE) in
-# $XDG_RUNTIME_DIR, quindi un nuovo login riparte dalla config normale.
-# flock mette in fila due pressioni ravvicinate. Se mango non accetta il
-# comando lo stato non cambia; se manca il demone delle notifiche il
-# cambio resta valido. Mod+Shift+C ricarica la config attiva, qualunque
-# delle due sia.
+# The state is per mango instance (hash of MANGO_INSTANCE_SIGNATURE) in
+# $XDG_RUNTIME_DIR, so a new login starts again from the normal config.
+# flock queues two presses in quick succession. If mango does not accept
+# the command the state does not change; if the notification daemon is
+# missing the switch still stands. Mod+Shift+C reloads the active
+# config, whichever of the two it is.
 set -euo pipefail
 
 if [[ -z ${XDG_RUNTIME_DIR:-} || -z ${MANGO_INSTANCE_SIGNATURE:-} ]]; then
-    echo 'gamemode: servono XDG_RUNTIME_DIR e MANGO_INSTANCE_SIGNATURE della sessione mango' >&2
+    echo 'gamemode: needs XDG_RUNTIME_DIR and MANGO_INSTANCE_SIGNATURE from the mango session' >&2
     exit 1
 fi
 if [[ ! -d $XDG_RUNTIME_DIR || ! -w $XDG_RUNTIME_DIR ]]; then
-    echo 'gamemode: XDG_RUNTIME_DIR non è una directory scrivibile' >&2
+    echo 'gamemode: XDG_RUNTIME_DIR is not a writable directory' >&2
     exit 1
 fi
 
@@ -40,29 +41,29 @@ case $current in
     normal)
         next=gaming
         file=$dir/gaming.conf
-        message='ON — niente gap, animazioni, blur e ombre'
+        message='ON — no gaps, animations, blur or shadows'
         ;;
     gaming)
         next=normal
         file=$dir/config.conf
-        message='OFF — config normale ripristinata'
+        message='OFF — normal config restored'
         ;;
     *)
-        echo "gamemode: stato non valido in $state" >&2
+        echo "gamemode: invalid state in $state" >&2
         exit 1
         ;;
 esac
 
-# mango divide gli argomenti sulle virgole; e con un file che non esiste
-# ripartirebbe dai suoi default, senza nessuna delle nostre scorciatoie.
+# mango splits arguments on commas; and with a file that does not exist
+# it would start again from its defaults, with none of our keybindings.
 if [[ $file == *,* || ! -r $file ]]; then
-    echo "gamemode: config non utilizzabile: $file" >&2
+    echo "gamemode: config not usable: $file" >&2
     exit 1
 fi
 
 if ! reply=$(mmsg dispatch "load_config_file,$file") || [[ $reply != *'"success":true'* ]]; then
-    echo 'gamemode: mango non ha caricato la config; stato precedente conservato' >&2
-    notify-send -a mango 'Game mode' 'Cambio di config fallito (vedi journal)' || true
+    echo 'gamemode: mango did not load the config; previous state kept' >&2
+    notify-send -a mango 'Game mode' 'Config switch failed (see the journal)' || true
     exit 1
 fi
 

@@ -2,7 +2,7 @@
 
 let
   script = ../dotfiles/mango/scripts/gamemode.sh;
-  # Non usare mai il compositor o il notification bus della macchina host.
+  # Never use the compositor or the notification bus of the host machine.
   mmsgStub = pkgs.writeShellScriptBin "mmsg" ''
     set -eu
     test "$#" -eq 2
@@ -55,8 +55,8 @@ pkgs.runCommand "mango-gamemode-checked" {
     test "$(tail -n 1 "$TEST_MMSG_CALLS")" = "$XDG_CONFIG_HOME/mango/$1"
   }
 
-  # ON poi OFF; tutti i percorsi contengono spazi per verificare che gli
-  # argomenti restino interi.
+  # ON then OFF; every path contains spaces to check that the
+  # arguments stay whole.
   run_toggle
   assert_state gaming
   assert_target gaming.conf
@@ -66,8 +66,8 @@ pkgs.runCommand "mango-gamemode-checked" {
   assert_target config.conf
   grep -q '^OFF ' "$TEST_NOTIFICATIONS"
 
-  # Nuova istanza di mango nello stesso runtime: deve cominciare da normal,
-  # senza sovrascrivere lo stato della prima istanza ancora in gaming.
+  # A new mango instance in the same runtime: it must start from normal,
+  # without overwriting the state of the first instance, still in gaming.
   run_toggle
   assert_state gaming
   firstSocket="$MANGO_INSTANCE_SIGNATURE"
@@ -84,17 +84,17 @@ pkgs.runCommand "mango-gamemode-checked" {
   assert_state normal
   assert_target config.conf
 
-  # mmsg esce con errore, oppure mango risponde {"error":...} (mmsg esce
-  # comunque con 0): lo stato resta, il toggle successivo riprova lo
-  # stesso cambio invece di fingere che quello fallito sia riuscito.
+  # mmsg exits with an error, or mango answers {"error":...} (mmsg still
+  # exits with 0): the state stays, the next toggle retries the same
+  # switch instead of pretending that the failed one succeeded.
   for failure in exit reply; do
     export TEST_MMSG_FAIL=$failure
     if run_toggle > "$testRoot/error" 2>&1; then
-      echo "Un errore di mango ($failure) è stato ignorato" >&2
+      echo "A mango error ($failure) was ignored" >&2
       exit 1
     fi
     assert_state normal
-    grep -q 'stato precedente conservato' "$testRoot/error"
+    grep -q 'previous state kept' "$testRoot/error"
     unset TEST_MMSG_FAIL
   done
   run_toggle
@@ -108,7 +108,7 @@ pkgs.runCommand "mango-gamemode-checked" {
   run_toggle
   assert_state normal
 
-  # Il cambio rimane riuscito anche se il servizio notifiche è assente.
+  # The switch still succeeds even if the notification service is absent.
   export TEST_NOTIFY_FAIL=1
   run_toggle
   assert_state gaming
@@ -116,47 +116,47 @@ pkgs.runCommand "mango-gamemode-checked" {
   run_toggle
   assert_state normal
 
-  # Ambiente non disponibile: errore esplicito, nessun tentativo IPC.
+  # Environment not available: explicit error, no IPC attempt.
   callsBefore=$(wc -l < "$TEST_MMSG_CALLS")
   if (unset MANGO_INSTANCE_SIGNATURE; run_toggle) > "$testRoot/error" 2>&1; then
     exit 1
   fi
-  grep -q 'servono XDG_RUNTIME_DIR e MANGO_INSTANCE_SIGNATURE' "$testRoot/error"
+  grep -q 'needs XDG_RUNTIME_DIR and MANGO_INSTANCE_SIGNATURE' "$testRoot/error"
   if (unset XDG_RUNTIME_DIR; run_toggle) > "$testRoot/error" 2>&1; then
     exit 1
   fi
-  grep -q 'servono XDG_RUNTIME_DIR e MANGO_INSTANCE_SIGNATURE' "$testRoot/error"
+  grep -q 'needs XDG_RUNTIME_DIR and MANGO_INSTANCE_SIGNATURE' "$testRoot/error"
   if (export XDG_RUNTIME_DIR="$testRoot/absent"; run_toggle) > "$testRoot/error" 2>&1; then
     exit 1
   fi
-  grep -q 'non è una directory scrivibile' "$testRoot/error"
+  grep -q 'is not a writable directory' "$testRoot/error"
 
-  # Senza gaming.conf mango ripartirebbe dai suoi default (nessun bind):
-  # meglio non mandargli niente. Idem con una virgola nel percorso, che
-  # mango userebbe per dividere gli argomenti.
+  # Without gaming.conf mango would start again from its defaults (no
+  # binds): better to send it nothing. Same with a comma in the path,
+  # which mango would use to split the arguments.
   mv "$XDG_CONFIG_HOME/mango/gaming.conf" "$testRoot/gaming.conf"
   if run_toggle > "$testRoot/error" 2>&1; then
     exit 1
   fi
-  grep -q 'config non utilizzabile' "$testRoot/error"
+  grep -q 'config not usable' "$testRoot/error"
   assert_state normal
   mv "$testRoot/gaming.conf" "$XDG_CONFIG_HOME/mango/gaming.conf"
   if (export XDG_CONFIG_HOME="$testRoot/a,b"; mkdir -p "$XDG_CONFIG_HOME/mango"
       touch "$XDG_CONFIG_HOME/mango/gaming.conf"; run_toggle) > "$testRoot/error" 2>&1; then
     exit 1
   fi
-  grep -q 'config non utilizzabile' "$testRoot/error"
+  grep -q 'config not usable' "$testRoot/error"
   test "$(wc -l < "$TEST_MMSG_CALLS")" -eq "$callsBefore"
 
-  # Uno stato inatteso non autorizza a invertire alla cieca la modalità.
+  # An unexpected state is no licence to flip the mode blindly.
   printf 'broken\n' > "$(state_file)"
   if run_toggle > "$testRoot/error" 2>&1; then
     exit 1
   fi
-  grep -q 'stato non valido' "$testRoot/error"
+  grep -q 'invalid state' "$testRoot/error"
   test "$(wc -l < "$TEST_MMSG_CALLS")" -eq "$callsBefore"
 
-  # Due toggle concorrenti vengono serializzati e tornano in normal.
+  # Two concurrent toggles are serialised and end up back in normal.
   export MANGO_INSTANCE_SIGNATURE="$XDG_RUNTIME_DIR/mango.concurrent.sock"
   export TEST_MMSG_DELAY=1
   run_toggle &
@@ -169,6 +169,6 @@ pkgs.runCommand "mango-gamemode-checked" {
   assert_target config.conf
   test "$(wc -l < "$TEST_MMSG_CALLS")" -eq "$((callsBefore + 2))"
 
-  echo 'gamemode: on/off, sessioni, errori di mango, config mancante e concorrenza verificati'
+  echo 'gamemode: on/off, sessions, mango errors, missing config and concurrency verified'
   touch "$out"
 ''

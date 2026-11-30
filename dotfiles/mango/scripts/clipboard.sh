@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Mod+V e il riquadro appunti nella barra: la cronologia di cliphist in
-# rofi. Invio copia la voce (poi Ctrl+V per incollarla); Shift+Canc la
-# cancella dalla cronologia e riapre il menu; Esc chiude.
+# Mod+V and the clipboard box in the bar: cliphist's history in rofi.
+# Enter copies the entry (then Ctrl+V to paste it); Shift+Del deletes
+# it from the history and reopens the menu; Esc closes.
 set -euo pipefail
 
 while true; do
     status=0
-    # cliphist list: "id<TAB>anteprima"; rofi mostra solo l'anteprima.
-    # Shift+Canc in rofi cancella le voci della cronologia di drun: qui
-    # serve libero per il tasto personalizzato (esce con 10).
+    # cliphist list: "id<TAB>preview"; rofi shows only the preview.
+    # Shift+Del in rofi deletes the entries of drun's history: here it
+    # has to be free for the custom key (it exits with 10).
     selection=$(cliphist list |
-        rofi -dmenu -i -no-custom -p appunti -display-columns 2 \
+        rofi -dmenu -i -no-custom -p clipboard -display-columns 2 \
             -kb-delete-entry '' -kb-custom-1 'Shift+Delete' \
-            -mesg 'Invio copia · Shift+Canc cancella') || status=$?
+            -mesg 'Enter copies · Shift+Del deletes') || status=$?
     case $status in
         0)
             cliphist decode <<< "$selection" | wl-copy

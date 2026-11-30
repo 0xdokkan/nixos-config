@@ -1,6 +1,6 @@
--- Lazy gestisce i plugin; Mason gestisce gli eseguibili esterni. Il bootstrap
--- e lazy-lock.json restano invariati. Aprire nvim DOPO nix develop / direnv:
--- l'ambiente della devshell non entra in un editor già aperto.
+-- Lazy manages the plugins; Mason manages the external executables. The
+-- bootstrap and lazy-lock.json stay unchanged. Open nvim AFTER nix develop /
+-- direnv: the devshell's environment does not reach an editor already open.
 local uv = vim.uv or vim.loop
 
 local function nix_executable(command)
@@ -14,8 +14,8 @@ local function nix_executable(command)
   end
 end
 
--- NixOS oppure un ambiente con binari Nix nel PATH (anche su Arch).
--- Rilevato prima che Mason possa anteporre la propria directory bin.
+-- NixOS, or an environment with Nix binaries in PATH (on Arch too).
+-- Detected before Mason can prepend its own bin directory.
 local using_nix = uv.fs_stat("/etc/NIXOS") ~= nil
 for directory in (vim.env.PATH or ""):gmatch("[^:]+") do
   local real = uv.fs_realpath(directory)
@@ -28,8 +28,8 @@ if not using_nix then
   return {}
 end
 
--- Solo pacchetti sostituibili con questi comandi. Non basta trovare
--- "codelldb": l'extra Rust usa anche le sue librerie dentro $MASON.
+-- Only packages replaceable by these commands. Finding "codelldb" is not
+-- enough: the Rust extra also uses its libraries inside $MASON.
 local tool_commands = {
   stylua = { "stylua" },
   shfmt = { "shfmt" },
@@ -50,8 +50,8 @@ return {
   {
     "mason-org/mason.nvim",
     opts = function(_, opts)
-      -- Conform/nvim-lint e gli LSP trovano prima wrapper HM e devshell.
-      -- Mason resta il fallback per gli extra non ancora forniti da Nix.
+      -- Conform/nvim-lint and the LSPs find HM wrappers and devshells first.
+      -- Mason stays the fallback for the extras not yet provided by Nix.
       opts.PATH = "append"
       opts.ensure_installed = vim.tbl_filter(function(tool)
         local commands = tool_commands[tool]
@@ -77,8 +77,8 @@ return {
             local defaults = vim.lsp.config[server] or {}
             local cmd = settings.cmd or defaults.cmd
             local command = type(cmd) == "table" and cmd[1] or nil
-            -- jdtls ha un cmd-funzione in lspconfig, mentre LazyVim delega
-            -- l'avvio a nvim-jdtls. Non sostituire altri cmd-funzione custom.
+            -- jdtls has a function cmd in lspconfig, while LazyVim delegates
+            -- startup to nvim-jdtls. Don't replace other custom function cmds.
             if server == "jdtls" and settings.cmd == nil then
               command = "jdtls"
             end
@@ -98,9 +98,9 @@ return {
       if not nix_executable(type(opts.cmd) == "table" and opts.cmd[1] or nil) then
         return
       end
-      -- L'extra Java aggiunge questo jar solo perché Mason è abilitato,
-      -- anche se jdtls viene da Nix. Lascia Lombok al wrapper/devshell Nix
-      -- e conserva ogni altro argomento, inclusi eventuali javaagent custom.
+      -- The Java extra adds this jar only because Mason is enabled, even
+      -- if jdtls comes from Nix. Leave Lombok to the Nix wrapper/devshell
+      -- and keep every other argument, including any custom javaagent.
       local mason_lombok = "--jvm-arg=-javaagent:" .. vim.fn.expand("$MASON/share/jdtls/lombok.jar")
       opts.cmd = vim.tbl_filter(function(argument)
         return argument ~= mason_lombok

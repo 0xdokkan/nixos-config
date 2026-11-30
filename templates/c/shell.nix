@@ -1,5 +1,5 @@
-# devshell C — usata sia da `nix develop ~/nixos-config#c` (scratch)
-# sia dal flake.nix di ogni progetto creato col template.
+# C devshell — used both by `nix develop ~/nixos-config#c` (scratch)
+# and by the flake.nix of every project created from the template.
 { pkgs }:
 
 pkgs.mkShell {
@@ -10,12 +10,12 @@ pkgs.mkShell {
     meson
     ninja
     pkg-config
-    # editor: clangd per LazyVim (extras.lang.clangd) + clang-format
+    # editor: clangd for LazyVim (extras.lang.clangd) + clang-format
     clang-tools
     # debug
     gdb
     valgrind
-    # librerie dell'engine — togli/aggiungi per progetto
+    # the engine's libraries — remove/add per project
     raylib
     bullet
   ];

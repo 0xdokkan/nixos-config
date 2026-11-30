@@ -3,10 +3,10 @@
 let
   p = import ./palette.nix;
 
-  # Password e QR della rete Wi-Fi attiva. Solo su richiesta esplicita:
-  # niente file, log, clipboard o shell history. La finestra ha l'app-id
-  # dedicato alla regola privacy di mango (rules.conf: shield_when_capture),
-  # quindi negli screencast è un rettangolo nero.
+  # Password and QR of the active Wi-Fi network. Only on explicit request:
+  # no files, logs, clipboard or shell history. The window has the app-id
+  # dedicated to mango's privacy rule (rules.conf: shield_when_capture),
+  # so in screencasts it is a black rectangle.
   wifiQr = pkgs.writeShellApplication {
     name = "wifi-qr";
     text = ''
@@ -15,8 +15,8 @@ let
     '';
   };
 
-  # Un box piccolo al centro: prompt ">" e lista con le icone (Tela).
-  # Lo sfondo è un po' trasparente: mango ci mette il blur dietro.
+  # A small box in the centre: ">" prompt and a list with icons (Tela).
+  # The background is slightly transparent: mango puts the blur behind it.
   theme = pkgs.writeText "tokyonight-storm.rasi" ''
     * {
         bg:        #${p.bgDark}eb;
@@ -55,7 +55,7 @@ let
         text-color: @accent;
     }
     entry {
-        placeholder: "cerca";
+        placeholder: "search";
         placeholder-color: @dim;
         cursor: text;
     }
@@ -109,7 +109,7 @@ let
   '';
 in
 {
-  # ══ rofi: launcher (Mod+Space) e tutti i menu del desktop ════════════
+  # ══ rofi: launcher (Mod+Space) and all the desktop's menus ═══════════
   programs.rofi = {
     enable = true;
     theme = "${theme}";
@@ -127,15 +127,15 @@ in
 
   home.packages = [
     wifiQr
-    pkgs.networkmanager_dmenu   # wifi: click sulla barra, pulsante nel centro di controllo
-    pkgs.bzmenu                 # bluetooth: idem
+    pkgs.networkmanager_dmenu   # wifi: click on the bar, button in the control centre
+    pkgs.bzmenu                 # bluetooth: same
   ];
 
-  # Cercare "Wi-Fi QR" in rofi, il click medio sul wifi nella barra, il
-  # pulsante nel centro di controllo o "show password" nel menu wifi.
+  # Searching "Wi-Fi QR" in rofi, a middle click on the wifi in the bar,
+  # the button in the control centre or "show password" in the wifi menu.
   xdg.desktopEntries.wifi-qr = {
     name = "Wi-Fi QR";
-    comment = "Mostra password e QR della rete Wi-Fi attiva in una finestra privata";
+    comment = "Show the password and QR of the active Wi-Fi network in a private window";
     exec = "${wifiQr}/bin/wifi-qr";
     icon = "network-wireless";
     terminal = false;
@@ -143,7 +143,7 @@ in
     settings.StartupWMClass = "wifi-qr";
   };
 
-  # networkmanager_dmenu aggiunge da solo -dmenu e il prompt.
+  # networkmanager_dmenu adds -dmenu and the prompt by itself.
   xdg.configFile."networkmanager-dmenu/config.ini".text = ''
     [dmenu]
     dmenu_command = rofi -i

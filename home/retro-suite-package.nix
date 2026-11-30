@@ -10,7 +10,7 @@ pkgs.runCommand "retro-suite" {
   nativeBuildInputs = [ pkgs.makeWrapper ];
   passthru = { inherit retroarch; };
   meta = {
-    description = "Launcher per Metroid Zero Mission, Symphony of the Night e Super Metroid";
+    description = "Launcher for Metroid Zero Mission, Symphony of the Night and Super Metroid";
     mainProgram = "retro-suite";
     platforms = pkgs.lib.platforms.linux;
   };

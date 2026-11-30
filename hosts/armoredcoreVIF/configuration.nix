@@ -1,6 +1,6 @@
 # ╔════════════════════════════════════════════════════════════════════╗
-# ║  armoredcoreVIF — il fisso: i7-9700K, GeForce RTX 2070 (nvidia-open)║
-# ║  Tutto il resto (desktop, audio, app, utente...) è in ../common.nix║
+# ║  armoredcoreVIF — desktop: i7-9700K, GeForce RTX 2070 (nvidia-open)║
+# ║  All the rest (desktop, audio, apps, user...) is in ../common.nix  ║
 # ╚════════════════════════════════════════════════════════════════════╝
 { config, pkgs, ... }:
 
@@ -12,60 +12,61 @@
 
   networking.hostName = "armoredcoreVIF";
 
-  # host.laptop resta false (hosts/options.nix): niente batteria nella
-  # barra, niente batsignal, niente luminosità nel centro di controllo.
+  # host.laptop stays false (hosts/options.nix): no battery in the bar,
+  # no batsignal, no brightness in the control centre.
 
-  # Tastiera: US, cioè il default di services.xserver.xkb.layout.
-  # (il portatile invece dichiara "it" — vedi hosts/armoredcoreVIP)
+  # Keyboard: US, i.e. the default of services.xserver.xkb.layout.
+  # (the laptop declares "it" instead — see hosts/armoredcoreVIP)
 
   # ══ CPU ═════════════════════════════════════════════════════════════
   hardware.cpu.intel.updateMicrocode = true;   # Coffee Lake, i7-9700K
 
-  # ══ Grafica: RTX 2070 ═══════════════════════════════════════════════
-  # Su Arch: nvidia-open-dkms + nvidia-utils. Qui il modulo del kernel lo
-  # compila nix per il kernel che stai usando, niente dkms da tenere in vita.
-  services.xserver.videoDrivers = [ "nvidia" ];   # vale anche per wayland
+  # ══ Graphics: RTX 2070 ══════════════════════════════════════════════
+  # On Arch: nvidia-open-dkms + nvidia-utils. Here nix builds the kernel
+  # module for the kernel you are running, no dkms to keep alive.
+  services.xserver.videoDrivers = [ "nvidia" ];   # applies to wayland too
   hardware.nvidia = {
-    # obbligatorio con driver >= 560: la RTX 2070 (Turing) è supportata
-    # dai moduli open, esattamente come nvidia-open-dkms su Arch
+    # mandatory with drivers >= 560: the RTX 2070 (Turing) is supported
+    # by the open modules, exactly like nvidia-open-dkms on Arch
     open = true;
-    # DRM KMS: senza questo mango/wayland non partono con nvidia
+    # DRM KMS: without this mango/wayland do not start with nvidia
     modesetting.enable = true;
     # nvidia-settings (GUI)
     nvidiaSettings = true;
-    # Il default è il ramo "stable" di nixpkgs: a fine novembre 2026 è il
-    # 620.73.04, lo stesso di nvidia-open-dkms su Arch. Se un giorno resta
-    # indietro e vuoi il più recente, scommenta (può rompersi con i kernel
-    # nuovissimi, a te la scelta)
+    # The default is the "stable" branch of nixpkgs: at the end of November
+    # 2026 that is 620.73.04, the same as nvidia-open-dkms on Arch. If one
+    # day it falls behind and you want the latest, uncomment (it can break
+    # with brand-new kernels, your call)
     # package = config.boot.kernelPackages.nvidiaPackages.latest;
-    # Sospensione/ripresa: salva la VRAM prima dello sleep
-    # (NVreg_PreserveVideoMemoryAllocations), altrimenti su Wayland al
-    # resume le finestre possono tornare nere o corrotte. Con driver open
-    # >= 595 NixOS usa i suspend notifier del kernel, senza servizi systemd.
+    # Suspend/resume: saves the VRAM before sleep
+    # (NVreg_PreserveVideoMemoryAllocations), otherwise on Wayland the
+    # windows can come back black or corrupted on resume. With open drivers
+    # >= 595 NixOS uses the kernel's suspend notifiers, no systemd services.
     powerManagement.enable = true;
   };
   hardware.graphics.extraPackages = with pkgs; [
-    nvidia-vaapi-driver   # VAAPI via NVDEC (era l'extension flatpak su Arch)
+    nvidia-vaapi-driver   # VAAPI via NVDEC (was the flatpak extension on Arch)
   ];
 
-  # ══ Le env var nvidia che erano nella config di Hyprland/HyDE ═══════
-  # La config di mango è condivisa col portatile e non le ha: qui le
-  # mettiamo nella sessione utente, così mango e ciò che lancia le ereditano.
-  # GBM_BACKEND e __GLX_VENDOR_LIBRARY_NAME non servono più con i driver
-  # recenti (GBM e glvnd trovano nvidia da soli) e GBM_BACKEND è il primo
-  # sospettato quando Firefox/Electron crashano: rimettile solo se servono.
+  # ══ The nvidia env vars that were in the Hyprland/HyDE config ═══════
+  # The mango config is shared with the laptop and does not have them: here
+  # we put them in the user session, so mango and what it launches inherit
+  # them. GBM_BACKEND and __GLX_VENDOR_LIBRARY_NAME are no longer needed
+  # with recent drivers (GBM and glvnd find nvidia by themselves) and
+  # GBM_BACKEND is the prime suspect when Firefox/Electron crash: put them
+  # back only if they are needed.
   environment.sessionVariables = {
     LIBVA_DRIVER_NAME = "nvidia";
     __GL_VRR_ALLOWED = "1";
   };
 
-  # ══ mango su NVIDIA: VRAM ═══════════════════════════════════════════
-  # Il driver non restituisce al pool la VRAM liberata dai compositor
-  # Wayland: un compositor arriva verso 1 GiB invece di ~100 MiB
-  # (controlla con nvtop). NVIDIA ha già un profilo "No VidMem Reuse" per
-  # Hyprland, kwin, mutter, Xwayland... scelti per nome del processo, e
-  # "mango" non c'è: è lo stesso fix che serviva a niri (la sua wiki,
-  # docs/wiki/Nvidia.md), con il nome di mango.
+  # ══ mango on NVIDIA: VRAM ═══════════════════════════════════════════
+  # The driver does not return to the pool the VRAM freed by Wayland
+  # compositors: a compositor gets to around 1 GiB instead of ~100 MiB
+  # (check with nvtop). NVIDIA already has a "No VidMem Reuse" profile for
+  # Hyprland, kwin, mutter, Xwayland... picked by process name, and
+  # "mango" is not there: it is the same fix niri needed (its wiki,
+  # docs/wiki/Nvidia.md), with mango's name.
   environment.etc."nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json".text =
     builtins.toJSON {
       rules = [
@@ -82,39 +83,41 @@
       ];
     };
 
-  # ══ mango: il monitor del fisso ═════════════════════════════════════
-  # Uno solo: ASUS VG279, 27" 1920x1080, sulla DisplayPort della RTX 2070
-  # (uscita DP-1). Dati letti su Arch il 2026-11-30 con `niri msg outputs`
-  # e dall'EDID.
+  # ══ mango: the desktop's monitor ════════════════════════════════════
+  # Just one: ASUS VG279, 27" 1920x1080, on the RTX 2070's DisplayPort
+  # (output DP-1). Data read on Arch on 2026-11-30 with `niri msg outputs`
+  # and from the EDID.
   #
-  # Righe aggiunte a host.conf, l'ultimo file che la config di mango
-  # include (hosts/options.nix): regole dei monitor (risoluzione, refresh,
-  # posizione, scala, VRR) e ciò che qui deve vincere sulla config
-  # condivisa. Passano da `mango -p` come tutto il resto: una chiave
-  # sbagliata e il sistema non si builda. In una regola width, height e
-  # refresh vanno messi insieme. Nomi delle uscite e modalità:
-  # `niri msg outputs` su Arch, `mmsg get all-monitors` sotto mango.
+  # Lines added to host.conf, the last file the mango config includes
+  # (hosts/options.nix): monitor rules (resolution, refresh, position,
+  # scale, VRR) and whatever must win over the shared config here. They
+  # go through `mango -p` like everything else: one wrong key and the
+  # system does not build. In a rule, width, height and refresh must be
+  # given together. Output names and modes: `niri msg outputs` on Arch,
+  # `mmsg get all-monitors` under mango.
   #
-  # refresh:144 — la modalità preferita del VG279 è 1920x1080 a 60 Hz (su
-  #   Arch girava lì) e senza regola mango userebbe quella. Tra le
-  #   modalità con la stessa risoluzione mango prende la più vicina al
-  #   numero scritto: qui 143,999 Hz. Le altre: 120, 100, 85, 60, 50.
-  # vrr:0 — l'EDID dichiara 40-144 Hz, ma su Arch il driver non presenta
-  #   l'uscita come capace di VRR (niri: "not supported"). Se cambia (per
-  #   esempio accendendo Adaptive-Sync nel menu del monitor) metti vrr:1:
-  #   mango lo prova e, se il driver rifiuta, resta senza.
-  # name — è il nome della presa: col cavo sull'altra DisplayPort l'uscita
-  #   diventa DP-2 e la regola non vale più (si torna a 60 Hz).
+  # refresh:144 — the VG279's preferred mode is 1920x1080 at 60 Hz (on
+  #   Arch it ran there) and without a rule mango would use that. Among
+  #   the modes with the same resolution mango takes the one closest to
+  #   the number written: here 143.999 Hz. The others: 120, 100, 85, 60, 50.
+  # vrr:0 — the EDID declares 40-144 Hz, but on Arch the driver does not
+  #   present the output as VRR-capable (niri: "not supported"). If that
+  #   changes (for example by turning on Adaptive-Sync in the monitor's
+  #   menu) set vrr:1: mango tries it and, if the driver refuses, stays
+  #   without.
+  # name — this is the name of the port: with the cable in the other
+  #   DisplayPort the output becomes DP-2 and the rule no longer applies
+  #   (you are back at 60 Hz).
   host.mango.extraConfig = ''
     monitor_rule=name:^DP-1$,width:1920,height:1080,refresh:144,x:0,y:0,scale:1,vrr:0
   '';
 
-  # Se il cursore dà problemi (sparisce o lascia scie), mango è wlroots:
-  # aggiungi WLR_NO_HARDWARE_CURSORS = "1" alle sessionVariables qui sopra.
-  # Di default no: non tutti i sistemi NVIDIA ne hanno bisogno.
+  # If the cursor misbehaves (disappears or leaves trails), mango is wlroots:
+  # add WLR_NO_HARDWARE_CURSORS = "1" to the sessionVariables above.
+  # Not by default: not every NVIDIA system needs it.
 
-  # ══ NON TOCCARE MAI ═════════════════════════════════════════════════
-  # Marcatore di compatibilità per i dati stateful, NON una versione da
-  # aggiornare: resta al valore della prima install per sempre.
+  # ══ NEVER TOUCH ═════════════════════════════════════════════════════
+  # Compatibility marker for stateful data, NOT a version to update:
+  # it stays at the value of the first install forever.
   system.stateVersion = "26.05";
 }

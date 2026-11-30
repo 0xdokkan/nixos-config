@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Mod+K: layout tastiera successivo (it ↔ us sul portatile) e una
-# notifica breve con quello attivo.
+# Mod+K: next keyboard layout (it ↔ us on the laptop) and a short
+# notification with the active one.
 set -euo pipefail
 
 mmsg dispatch switch_keyboard_layout > /dev/null

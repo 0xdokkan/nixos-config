@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Sfondo con awww (servizio utente, home/session.nix).
-#   next / prev  immagine dopo / prima in ~/Pictures/Wallpapers
-#                (Mod+Alt+→ / ←), in ordine di nome, ricomincia in fondo
-#   pick         scegli da rofi con le anteprime (Mod+Shift+W)
-#   restore      al login (servizio wallpaper): l'ultima scelta oppure,
-#                la prima volta, lo sfondo di serie ($WALLPAPER_DEFAULT)
-# L'ultima scelta sta in ~/.local/state/wallpaper/current.
+# Wallpaper with awww (user service, home/session.nix).
+#   next / prev  next / previous image in ~/Pictures/Wallpapers
+#                (Mod+Alt+→ / ←), in name order, starting over at the end
+#   pick         choose from rofi with the previews (Mod+Shift+W)
+#   restore      at login (wallpaper service): the last choice or, the
+#                first time, the stock wallpaper ($WALLPAPER_DEFAULT)
+# The last choice is kept in ~/.local/state/wallpaper/current.
 set -euo pipefail
 
 dir=${WALLPAPER_DIR:-$HOME/Pictures/Wallpapers}
 state=${XDG_STATE_HOME:-$HOME/.local/state}/wallpaper/current
-# Un cerchio che si allarga dal centro dello schermo.
+# A circle that grows from the centre of the screen.
 transition=(--transition-type grow --transition-duration 1 --transition-fps 60)
 
-# Le immagini della cartella, una per elemento di "images". I nomi con un
-# a capo non starebbero né in rofi né nel file di stato: si saltano.
+# The images in the folder, one per element of "images". Names with a
+# newline would fit neither in rofi nor in the state file: they are skipped.
 load() {
     images=()
     local image
@@ -26,7 +26,7 @@ load() {
         -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' \) -print0 2> /dev/null |
         sort -z)
     if (( ${#images[@]} == 0 )); then
-        notify-send -a wallpaper 'Nessuno sfondo' "Metti delle immagini in ${dir/#"$HOME"/\~}" || true
+        notify-send -a wallpaper 'No wallpapers' "Put some images in ${dir/#"$HOME"/\~}" || true
         exit 1
     fi
 }
@@ -56,7 +56,7 @@ step() {
         fi
     done
     if (( index < 0 )); then
-        # Lo sfondo attuale non è nella cartella: si parte da un estremo.
+        # The current wallpaper is not in the folder: start from one end.
         if (( $1 > 0 )); then index=-1; else index=$count; fi
     fi
     show "${images[(index + $1 + count) % count]}" "${transition[@]}"
@@ -67,14 +67,14 @@ pick() {
     local image choice
     choice=$(for image in "${images[@]}"; do
             printf '%s\0icon\x1f%s\n' "${image##*/}" "$image"
-        done | rofi -dmenu -i -no-custom -show-icons -format i -p sfondo \
+        done | rofi -dmenu -i -no-custom -show-icons -format i -p wallpaper \
             -theme-str 'element-icon { size: 64px; } listview { lines: 5; }') || exit 0
     [[ $choice =~ ^[0-9]+$ ]] && (( choice < ${#images[@]} )) || exit 0
     show "${images[choice]}" "${transition[@]}"
 }
 
 restore() {
-    # awww-daemon parte insieme a questo servizio: lo si aspetta (max 10 s).
+    # awww-daemon starts together with this service: wait for it (max 10 s).
     local _ image
     for _ in {1..100}; do
         awww query > /dev/null 2>&1 && break
@@ -82,7 +82,7 @@ restore() {
     done
     image=$(current)
     if [[ -z $image || ! -f $image ]]; then
-        image=${WALLPAPER_DEFAULT:?WALLPAPER_DEFAULT non impostato}
+        image=${WALLPAPER_DEFAULT:?WALLPAPER_DEFAULT not set}
     fi
     awww img --transition-type none "$image"
 }
@@ -93,7 +93,7 @@ case ${1:-} in
     pick) pick ;;
     restore) restore ;;
     *)
-        printf 'uso: %s next|prev|pick|restore\n' "${0##*/}" >&2
+        printf 'usage: %s next|prev|pick|restore\n' "${0##*/}" >&2
         exit 2
         ;;
 esac

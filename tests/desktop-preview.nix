@@ -1,17 +1,18 @@
-# Anteprima del desktop in una VM: mango vero, con le config generate da
-# home-manager per il portatile, più waybar, rofi, swaync e hyprlock.
-# Non è in `checks` (ci mette qualche minuto e nixup lancia i check a ogni
-# aggiornamento): si lancia a mano e lascia gli screenshot in result/.
+# Preview of the desktop in a VM: the real mango, with the configs that
+# home-manager generates for the laptop, plus waybar, rofi, swaync and
+# hyprlock. It is not in `checks` (it takes a few minutes and nixup runs
+# the checks at every update): run it by hand and it leaves the
+# screenshots in result/.
 #
 #   nix build .#desktop-preview && ls result/*.png
 #
-# Verifica anche che i programmi partano senza errori di config: waybar e
-# swaync non hanno un controllo offline, qui girano davvero.
+# It also verifies that the programs start without config errors: waybar
+# and swaync have no offline check, here they really run.
 { pkgs, home, wallpaper }:
 
 let
   file = name: home.xdg.configFile.${name}.source;
-  # La stessa cartella ~/.config che avrebbe l'utente, solo i pezzi grafici.
+  # The same ~/.config folder the user would have, only the graphical pieces.
   configHome = pkgs.linkFarm "preview-config" {
     "mango" = file "mango";
     "waybar/config" = file "waybar/config";
@@ -23,9 +24,9 @@ let
     "gtk-3.0/settings.ini" = file "gtk-3.0/settings.ini";
   };
 
-  # Al posto di mango-session-start (che avvierebbe i servizi utente veri):
-  # lancia direttamente i pezzi da guardare e salva l'ambiente di mango
-  # per i comandi del test.
+  # In place of mango-session-start (which would start the real user
+  # services): launch the pieces to look at directly and save mango's
+  # environment for the test's commands.
   sessionStart = pkgs.writeShellScriptBin "mango-session-start" ''
     export -p > /tmp/mango-env
     awww-daemon > /tmp/awww.log 2>&1 &
@@ -69,10 +70,10 @@ pkgs.testers.runNixOSTest {
     ];
     environment.variables = {
       XDG_CONFIG_HOME = "${configHome}";
-      # Nella VM non c'è una GPU vera: Mesa disegna in software.
+      # The VM has no real GPU: Mesa renders in software.
       WLR_RENDERER_ALLOW_SOFTWARE = "1";
     };
-    # Login automatico sulla tty1 → mango con la config vera.
+    # Automatic login on tty1 → mango with the real config.
     programs.bash.loginShellInit = ''
       if [ "$(tty)" = /dev/tty1 ]; then
         exec mango -c ${configHome}/mango/config.conf > /tmp/mango.log 2>&1
@@ -95,31 +96,31 @@ pkgs.testers.runNixOSTest {
 
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_file("/tmp/mango-env", timeout=120)
-    # Sono wrappati da nixpkgs: il nome del processo è .waybar-wrapped.
+    # nixpkgs wraps them: the process name is .waybar-wrapped.
     try:
         machine.wait_until_succeeds("pgrep -x .waybar-wrapped && pgrep -x .swaync-wrapped", timeout=60)
     except Exception:
         logs()
-        machine.screenshot("0-errore")
+        machine.screenshot("0-error")
         raise
     machine.sleep(5)
     logs()
 
-    # Niente errori di config o di CSS nei programmi avviati. Nel log di
-    # mango finisce anche Xwayland (senza GPU, rumoroso): di mango contano
-    # solo le righe [ERROR] di wlroots.
+    # No config or CSS errors in the programs that were started. mango's
+    # log also contains Xwayland (noisy without a GPU): for mango only
+    # wlroots' [ERROR] lines count.
     machine.succeed("! grep -F '[ERROR]' /tmp/mango.log")
     machine.succeed("! grep -iE 'error|warning' /tmp/waybar.log | grep -vE 'no bluetooth|No batteries|portal'")
     machine.succeed("! grep -iE 'error|critical|warning' /tmp/swaync.log | grep -vE 'portal|backlight'")
     machine.screenshot("1-desktop")
 
-    # Due finestre: la prima prende tutta la larghezza, poi si affiancano.
+    # Two windows: the first takes the full width, then they sit side by side.
     user("kitty >/dev/null 2>&1 &")
     machine.sleep(4)
-    machine.screenshot("2-una-finestra")
+    machine.screenshot("2-one-window")
     user("kitty >/dev/null 2>&1 &")
     machine.sleep(4)
-    machine.screenshot("3-due-finestre")
+    machine.screenshot("3-two-windows")
     print(json.dumps(clients(), indent=1))
 
     user("rofi -show drun >/dev/null 2>&1 &")
@@ -128,14 +129,14 @@ pkgs.testers.runNixOSTest {
     machine.send_key("esc")
     machine.sleep(1)
 
-    user("notify-send -a prova 'Notifica di prova' 'Tokyo Night Storm' || true")
+    user("notify-send -a test 'Test notification' 'Tokyo Night Storm' || true")
     user("swaync-client -op -sw")
     machine.sleep(3)
-    machine.screenshot("5-centro-di-controllo")
+    machine.screenshot("5-control-centre")
     user("swaync-client -cp -sw")
     machine.sleep(1)
 
-    # Overview (Mod+S): quattro finestre su tre tag.
+    # Overview (Mod+S): four windows on three tags.
     user("mmsg dispatch view,2")
     user("kitty -e top >/dev/null 2>&1 &")
     machine.sleep(3)
@@ -145,8 +146,8 @@ pkgs.testers.runNixOSTest {
     user("mmsg dispatch view,1")
     machine.sleep(1)
 
-    # Il carosello (ov_carousel, dalla patch): una fila centrata in
-    # verticale, la finestra a fuoco grande in mezzo allo schermo.
+    # The carousel (ov_carousel, from the patch): one row centred
+    # vertically, the focused window large in the middle of the screen.
     def monitor():
         return json.loads(user("mmsg get all-monitors"))["monitors"][0]
 
@@ -159,7 +160,7 @@ pkgs.testers.runNixOSTest {
         f = [c for c in cs if c["id"] == m["active_client"]["id"]][0]
         assert abs(f["x"] + f["width"] / 2 - (m["x"] + m["width"] / 2)) <= 2, (m, f)
         assert all(c["height"] < f["height"] for c in cs if c is not f), cs
-        # Tutte dentro lo schermo, senza sovrapporsi.
+        # All inside the screen, without overlapping.
         row = sorted(cs, key=lambda c: c["x"])
         assert row[0]["x"] >= m["x"] and row[-1]["x"] + row[-1]["width"] <= m["x"] + m["width"], row
         assert all(a["x"] + a["width"] < b["x"] for a, b in zip(row, row[1:])), row
@@ -169,10 +170,10 @@ pkgs.testers.runNixOSTest {
     machine.sleep(2)
     machine.screenshot("7-overview")
     first = carousel()
-    # Mod+→ (focusdir) e la freccia da sola fanno girare l'anello...
+    # Mod+→ (focusdir) and the arrow alone turn the ring...
     user("mmsg dispatch focusdir,right")
     machine.sleep(2)
-    machine.screenshot("7b-overview-girata")
+    machine.screenshot("7b-overview-turned")
     second = carousel()
     assert second != first
     machine.send_key("right")
@@ -181,22 +182,22 @@ pkgs.testers.runNixOSTest {
     machine.send_key("left")
     machine.sleep(2)
     assert carousel() == second
-    # ...e Invio chiude sulla finestra al centro, nel suo tag.
+    # ...and Enter closes on the window in the centre, in its tag.
     machine.send_key("ret")
     machine.sleep(2)
-    machine.screenshot("8-dopo-overview")
+    machine.screenshot("8-after-overview")
     assert monitor()["active_client"]["id"] == second
     cs = clients()["clients"]
     chosen = [c for c in cs if c["id"] == second][0]
     assert chosen["is_visible"], cs
     assert all(not c["is_visible"] for c in cs if c["tags"] != chosen["tags"]), cs
-    # Dopo nessun client deve avere più la geometria della overview.
+    # Afterwards no client may still have the overview geometry.
     user("mmsg dispatch view,1")
     machine.sleep(2)
     tag1 = [c for c in clients()["clients"] if 1 in c["tags"]]
     assert len(tag1) == 2 and all(c["width"] > 500 for c in tag1), tag1
 
-    # hyprlock: si blocca, poi la password vera (PAM) sblocca.
+    # hyprlock: it locks, then the real password (PAM) unlocks.
     user("hyprlock > /tmp/hyprlock.log 2>&1 &")
     machine.wait_until_succeeds("grep -q 'onLockLocked called' /tmp/hyprlock.log", timeout=30)
     machine.sleep(3)

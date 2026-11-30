@@ -81,7 +81,7 @@ def config_values(text, values):
         value = str(value)
         # RetroArch's config format has no reliable escaping for these paths.
         if any(char in value for char in ('"', "\n", "\r")):
-            raise SuiteError("Il percorso delle impostazioni contiene virgolette o a capo.")
+            raise SuiteError("The settings path contains quotes or line breaks.")
         lines.append(f'{key} = "{value}"')
     return "\n".join(lines) + "\n"
 
@@ -89,13 +89,13 @@ def config_values(text, values):
 def validate_game_path(game_id, path):
     path = Path(path).expanduser().absolute()
     if not path.is_file():
-        raise SuiteError(f"File non trovato:\n{path}")
+        raise SuiteError(f"File not found:\n{path}")
     if path.suffix.lower() not in GAMES[game_id]["extensions"]:
         formats = ", ".join(GAMES[game_id]["extensions"])
-        raise SuiteError(f"Per questo gioco scegli un file {formats}.")
+        raise SuiteError(f"For this game choose a {formats} file.")
     if path.suffix.lower() == ".cue":
         if path.stat().st_size > 1024 * 1024:
-            raise SuiteError("Il file CUE è troppo grande: scegli l'indice del disco.")
+            raise SuiteError("The CUE file is too large: choose the disc index.")
         raw = path.read_bytes()
         try:
             cue = raw.decode("utf-8-sig")
@@ -103,18 +103,18 @@ def validate_game_path(game_id, path):
             try:
                 cue = raw.decode("cp1252")
             except UnicodeDecodeError as exc:
-                raise SuiteError("La codifica del CUE non è leggibile. Scegli un CUE valido o un CHD.") from exc
+                raise SuiteError("The encoding of the CUE cannot be read. Choose a valid CUE or a CHD.") from exc
         tracks = re.findall(
             r'^\s*FILE\s+(?:"([^"\r\n]+)"|(\S+))\s+\S+', cue, re.I | re.M
         )
         if not tracks:
-            raise SuiteError("Il CUE non contiene tracce FILE. Scegli un CUE completo o un CHD.")
+            raise SuiteError("The CUE contains no FILE tracks. Choose a complete CUE or a CHD.")
         for quoted, plain in tracks:
             track = quoted or plain
             if not (path.parent / track).is_file():
                 raise SuiteError(
-                    f"Manca una traccia indicata dal CUE:\n{track}\n\n"
-                    "Mantieni il CUE e tutti i BIN nelle loro cartelle originali."
+                    f"A track listed in the CUE is missing:\n{track}\n\n"
+                    "Keep the CUE and all the BIN files in their original folders."
                 )
     return path
 
@@ -133,7 +133,7 @@ class Suite:
     def tool(self, name):
         value = self.env.get("RETRO_SUITE_" + name)
         if not value:
-            raise SuiteError(f"Dipendenza non configurata: {name}. Avvia il comando retro-suite.")
+            raise SuiteError(f"Dependency not configured: {name}. Run the retro-suite command.")
         return value
 
     def dialog(self, text, error=False):
@@ -153,26 +153,26 @@ class Suite:
         if result.returncode == 1:
             return None
         if result.returncode != 0:
-            raise SuiteError("Impossibile aprire il menu Rofi. Avvia Retro Suite dalla sessione desktop.")
+            raise SuiteError("Cannot open the Rofi menu. Start Retro Suite from the desktop session.")
         try:
             index = int(result.stdout.strip())
             if 0 <= index < len(items):
                 return index
         except ValueError:
             pass
-        raise SuiteError("Il menu ha restituito una selezione non valida.")
+        raise SuiteError("The menu returned an invalid selection.")
 
     def choose_file(self, title, extensions):
         patterns = " ".join("*" + ext + " *" + ext.upper() for ext in extensions)
         result = subprocess.run(
             [self.tool("ZENITY"), "--file-selection", "--title=" + title,
-             "--file-filter=File compatibili | " + patterns],
+             "--file-filter=Compatible files | " + patterns],
             text=True, capture_output=True, check=False,
         )
         if result.returncode == 1:
             return None
         if result.returncode != 0:
-            raise SuiteError("Impossibile aprire la finestra di scelta del file.")
+            raise SuiteError("Cannot open the file chooser window.")
         value = result.stdout.removesuffix("\n")
         return Path(value) if value else None
 
@@ -183,17 +183,17 @@ class Suite:
             data = json.loads(self.library_path.read_text(encoding="utf-8"))
             if (not isinstance(data, dict) or data.get("version") != 1
                     or not isinstance(data.get("games"), dict)):
-                raise ValueError("formato sconosciuto")
+                raise ValueError("unknown format")
             for value in data["games"].values():
                 if not isinstance(value, str) or not Path(value).is_absolute():
-                    raise ValueError("percorso non valido")
+                    raise ValueError("invalid path")
             return data
         except (ValueError, OSError) as exc:
-            raise SuiteError(f"Non riesco a leggere {self.library_path}.\nIl file è stato conservato.\n{exc}") from exc
+            raise SuiteError(f"Cannot read {self.library_path}.\nThe file has been kept.\n{exc}") from exc
 
     def associate(self, game_id):
         game = GAMES[game_id]
-        selected = self.choose_file("Scegli " + game["title"], game["extensions"])
+        selected = self.choose_file("Choose " + game["title"], game["extensions"])
         if selected is None:
             return None
         selected = validate_game_path(game_id, selected)
@@ -206,25 +206,25 @@ class Suite:
         return selected
 
     def import_bios(self):
-        selected = self.choose_file("Importa un BIOS PlayStation (SCPH-5500, 5501 o 5502)", (".bin", ".rom"))
+        selected = self.choose_file("Import a PlayStation BIOS (SCPH-5500, 5501 or 5502)", (".bin", ".rom"))
         if selected is None:
             return
         # Known BIOS dumps are exactly 512 KiB; reject a game image before reading it.
         if selected.stat().st_size != 524288:
-            raise SuiteError("Questo file non è un BIOS PlayStation SCPH-5500/5501/5502 da 512 KiB.")
+            raise SuiteError("This file is not a 512 KiB SCPH-5500/5501/5502 PlayStation BIOS.")
         content = selected.read_bytes()
         name = BIOS.get(hashlib.md5(content).hexdigest())
         if name is None:
-            raise SuiteError("BIOS non riconosciuto. Nessun file è stato copiato.\nSono supportati SCPH-5500, 5501 e 5502.")
+            raise SuiteError("BIOS not recognised. No file was copied.\nSCPH-5500, 5501 and 5502 are supported.")
         destination = self.data / "bios" / name
         if destination.exists():
             if destination.read_bytes() != content:
-                raise SuiteError(f"Esiste già un file diverso: {destination}\nControllalo prima di importare il BIOS.")
+                raise SuiteError(f"A different file already exists: {destination}\nCheck it before importing the BIOS.")
         else:
             # Exclusive creation protects an existing BIOS, even across two launchers.
             with destination.open("xb") as stream:
                 stream.write(content)
-        self.dialog(f"BIOS importato: {name}\nL'originale resta nella sua cartella.")
+        self.dialog(f"BIOS imported: {name}\nThe original stays in its folder.")
 
     def game_config(self, game_id):
         filename = self.config / (game_id + ".cfg")
@@ -247,10 +247,10 @@ class Suite:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
-                raise SuiteError("Questo gioco è già aperto. Chiudilo prima di avviarlo di nuovo.") from exc
+                raise SuiteError("This game is already open. Close it before starting it again.") from exc
             source = self.library()["games"].get(game_id)
             if source and not Path(source).is_file():
-                self.dialog("Il file associato è stato spostato. Seleziona nuovamente il gioco.")
+                self.dialog("The associated file has been moved. Select the game again.")
                 source = None
             if source is None:
                 source = self.associate(game_id)
@@ -259,7 +259,7 @@ class Suite:
             source = validate_game_path(game_id, source)
             core = self.tool("CORE_" + GAMES[game_id]["core"])
             if not Path(core).is_file():
-                raise SuiteError(f"Core non trovato: {core}\nRicostruisci la suite con nixup apply.")
+                raise SuiteError(f"Core not found: {core}\nRebuild the suite with nixup apply.")
             logfile = self.state / (game_id + ".log")
             with logfile.open("w", encoding="utf-8") as output:
                 result = subprocess.run(
@@ -268,20 +268,20 @@ class Suite:
                     stdout=output, stderr=subprocess.STDOUT, check=False,
                 )
             if result.returncode:
-                raise SuiteError(f"Il gioco non è partito o si è chiuso con un errore.\nDettagli: {logfile}")
+                raise SuiteError(f"The game did not start or exited with an error.\nDetails: {logfile}")
 
     def help(self):
         self.dialog(
-            "Scegli un gioco: al primo avvio ti viene chiesto il suo file.\n\n"
+            "Choose a game: the first time you start it you are asked for its file.\n\n"
             "Zero Mission: .gba\nSuper Metroid: .sfc / .smc\n"
-            "Symphony of the Night: .chd oppure .cue con tutti i suoi BIN.\n\n"
-            "Tasti iniziali: F1 menu, F2 salva stato, F4 carica stato, Esc esci.\n"
-            "I controller riconosciuti da RetroArch si configurano automaticamente.\n\n"
-            "Puoi importare un BIOS PlayStation originale dal menu. Il core include "
-            "anche OpenBIOS per l'avvio senza BIOS esterno.\n\n"
-            f"Salvataggi e BIOS: {self.data}\nImpostazioni: {self.config}\n"
-            "Le ROM restano dove le hai scelte. Evita di rinominarle dopo aver iniziato: "
-            "i nomi dei salvataggi dipendono dal nome del file."
+            "Symphony of the Night: .chd, or .cue with all its BIN files.\n\n"
+            "Default keys: F1 menu, F2 save state, F4 load state, Esc quit.\n"
+            "Controllers recognised by RetroArch are configured automatically.\n\n"
+            "You can import an original PlayStation BIOS from the menu. The core also "
+            "includes OpenBIOS, to start without an external BIOS.\n\n"
+            f"Saves and BIOS: {self.data}\nSettings: {self.config}\n"
+            "ROMs stay where you chose them. Avoid renaming them after you have started playing: "
+            "save names depend on the file name."
         )
 
     def run_menu(self):
@@ -291,11 +291,11 @@ class Suite:
             entries = []
             for game_id, game in GAMES.items():
                 source = library.get(game_id)
-                status = game["platform"] if source and Path(source).is_file() else "scegli il file"
+                status = game["platform"] if source and Path(source).is_file() else "choose the file"
                 entries.append(game["title"] + "  ·  " + status)
-            entries += ["Associa o cambia un gioco", "Importa BIOS PlayStation (opzionale)",
-                        "Apri salvataggi e BIOS", "Guida e comandi"]
-            chosen = self.menu("Retro Suite", entries, "Tre classici · Invio per giocare · Esc per chiudere")
+            entries += ["Choose or change a game file", "Import PlayStation BIOS (optional)",
+                        "Open saves and BIOS", "Help and controls"]
+            chosen = self.menu("Retro Suite", entries, "Three classics · Enter to play · Esc to close")
             if chosen is None:
                 return
             try:
@@ -303,7 +303,7 @@ class Suite:
                     self.launch(game_ids[chosen])
                     return
                 if chosen == 3:
-                    game = self.menu("Associa gioco", [item["title"] for item in GAMES.values()])
+                    game = self.menu("Choose file for", [item["title"] for item in GAMES.values()])
                     if game is not None:
                         self.associate(game_ids[game])
                 elif chosen == 4:
@@ -317,8 +317,8 @@ class Suite:
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="retro-suite", description="Retro Suite: tre classici dal tuo desktop")
-    parser.add_argument("--game", choices=GAMES, help="avvia direttamente un gioco")
+    parser = argparse.ArgumentParser(prog="retro-suite", description="Retro Suite: three classics from your desktop")
+    parser.add_argument("--game", choices=GAMES, help="start a game directly")
     args = parser.parse_args()
     suite = None
     try:

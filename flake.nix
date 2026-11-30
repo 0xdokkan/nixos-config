@@ -1,8 +1,8 @@
 {
-  description = "Sistema NixOS di Dokkan — il rice come sorgente";
+  description = "Dokkan's NixOS system — the rice as source code";
 
-  # Vale già al primo rebuild (previa accettazione della config del flake).
-  # La stessa cache è configurata nel sistema in hosts/common.nix.
+  # Applies from the very first rebuild (once the flake's config is accepted).
+  # The same cache is configured in the system in hosts/common.nix.
   nixConfig = {
     extra-substituters = [ "https://cache.numtide.com" ];
     extra-trusted-public-keys = [
@@ -10,18 +10,19 @@
     ];
   };
 
-  # ── Gli input: pochi e giustificati. Resisti all'input creep! ──
-  #   nixpkgs + home-manager: la base.
-  #   helium-flake: Helium non è in nixpkgs (upstream pubblica solo .deb),
-  #                 questo flake lo estrae e lo patcha. Voluto. :3
-  #   llm-agents: ultime release delle CLI e app AI, aggiornabili da sole.
-  #   nix-index-database: indice precompilato per i comandi non trovati.
+  # ── The inputs: few, and each one justified. Resist input creep! ──
+  #   nixpkgs + home-manager: the base.
+  #   helium-flake: Helium is not in nixpkgs (upstream only publishes a
+  #                 .deb), this flake extracts and patches it. On purpose. :3
+  #   llm-agents: latest releases of the AI CLIs and apps, which can be
+  #               updated on their own.
+  #   nix-index-database: prebuilt index for commands that are not found.
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
     home-manager = {
       url = "github:nix-community/home-manager";
-      # single source of truth: home-manager usa il NOSTRO nixpkgs
+      # single source of truth: home-manager uses OUR nixpkgs
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -35,37 +36,37 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Niente follows: conserva il nixpkgs testato da Numtide e i cache hit,
-    # anche quando aggiorni solo questo input senza aggiornare il sistema.
+    # No follows: this keeps the nixpkgs tested by Numtide and the cache
+    # hits, even when you update only this input without updating the system.
     llm-agents.url = "github:numtide/llm-agents.nix";
   };
 
   outputs = { self, nixpkgs, home-manager, nix-index-database, helium-flake, llm-agents, ... }:
     let
       system = "x86_64-linux";
-      # mango con l'overview a carosello (patches/mango-overview-carousel.patch).
-      # Lo stesso overlay vale per i sistemi (nixpkgs.overlays, e quindi
-      # anche per home-manager con useGlobalPkgs) e per check e anteprima.
+      # mango with the carousel overview (patches/mango-overview-carousel.patch).
+      # The same overlay applies to the systems (nixpkgs.overlays, and so
+      # to home-manager too, with useGlobalPkgs) and to checks and preview.
       mangoOverlay = final: prev: {
         mango = prev.mango.overrideAttrs (old: {
           patches = (old.patches or [ ]) ++ [ ./patches/mango-overview-carousel.patch ];
         });
       };
       pkgs = nixpkgs.legacyPackages.${system}.extend mangoOverlay;
-      # le devshell dei template sono funzioni { pkgs } → mkShell:
-      # le stesse identiche shell le esponiamo anche qui per uso "scratch"
+      # the templates' devshells are functions { pkgs } → mkShell:
+      # we expose the very same shells here too, for "scratch" use
       shell = name: import ./templates/${name}/shell.nix { inherit pkgs; };
 
-      # Un host = hosts/<nome>/configuration.nix (+ ../common.nix dentro)
-      # con la STESSA home di dokkan agganciata.
+      # A host = hosts/<name>/configuration.nix (+ ../common.nix inside it)
+      # with the SAME dokkan home attached.
       mkHost = name: nixpkgs.lib.nixosSystem {
         inherit system;
         modules = [
           ./hosts/${name}/configuration.nix
           { nixpkgs.overlays = [ mangoOverlay ]; }
 
-          # home-manager come modulo NixOS: sistema e home si buildano
-          # e switchano INSIEME, atomicamente, in un solo comando
+          # home-manager as a NixOS module: system and home are built
+          # and switched TOGETHER, atomically, in a single command
           home-manager.nixosModules.home-manager
           {
             home-manager.useGlobalPkgs = true;
@@ -74,65 +75,66 @@
               aiPackages = llm-agents.packages.${system};
             };
             home-manager.users.dokkan = import ./home;
-            # moduli HM esterni, disponibili a tutti i file in home/
+            # external HM modules, available to every file in home/
             home-manager.sharedModules = [
               helium-flake.homeModules.default   # programs.helium.*
-              nix-index-database.homeModules.default # nix-locate + DB pronto
+              nix-index-database.homeModules.default # nix-locate + prebuilt DB
             ];
-            # se un rebuild trova dotfiles pre-esistenti non gestiti,
-            # invece di fallire li salva con questo suffisso:
+            # if a rebuild finds pre-existing dotfiles it does not manage,
+            # instead of failing it saves them with this suffix:
             home-manager.backupFileExtension = "hm-backup";
-            # ...e se il backup esiste già (es. mimeapps.list riscritto due
-            # volte da "imposta come predefinito") lo sovrascrive invece di
-            # far fallire l'attivazione della home.
+            # ...and if the backup already exists (e.g. mimeapps.list
+            # rewritten twice by "set as default") it overwrites it instead
+            # of making the home activation fail.
             home-manager.overwriteBackup = true;
           }
         ];
       };
     in
     {
-      # ── I sistemi: `sudo nixos-rebuild switch --flake .#<nome>` ──
+      # ── The systems: `sudo nixos-rebuild switch --flake .#<name>` ──
       nixosConfigurations = {
         armoredcoreVIP = mkHost "armoredcoreVIP";   # ThinkPad T470s, Intel
-        armoredcoreVIF = mkHost "armoredcoreVIF";   # il fisso: RTX 2070 nvidia
+        armoredcoreVIF = mkHost "armoredcoreVIF";   # the desktop: RTX 2070 nvidia
       };
 
-      # ── `nix flake check`: i check stanno in tests/default.nix ──
+      # ── `nix flake check`: the checks live in tests/default.nix ──
       checks.${system} = import ./tests {
         inherit self pkgs system nix-index-database;
       };
 
-      # ── Anteprima del desktop in una VM: `nix build .#desktop-preview` ──
-      # mango vero con le config del portatile; screenshot in result/.
-      # Non è un check: ci mette minuti e nixup lancia i check a ogni update.
+      # ── Desktop preview in a VM: `nix build .#desktop-preview` ──
+      # The real mango with the laptop's configs; screenshots in result/.
+      # Not a check: it takes minutes and nixup runs the checks at every
+      # update.
       packages.${system} = {
         desktop-preview = import ./tests/desktop-preview.nix {
           inherit pkgs;
           home = self.nixosConfigurations.armoredcoreVIP.config.home-manager.users.dokkan;
           wallpaper = ./dotfiles/sddm/bg.png;
         };
-        # Usa la stessa policy allowUnfree del sistema (il core Snes9x).
+        # Uses the same allowUnfree policy as the system (the Snes9x core).
         retro-suite = import ./home/retro-suite-package.nix {
           pkgs = self.nixosConfigurations.armoredcoreVIP.pkgs;
         };
       };
 
-      # ── Devshell "scratch": `nix develop ~/nixos-config#<nome>` da ovunque ──
+      # ── "Scratch" devshells: `nix develop ~/nixos-config#<name>` from anywhere ──
       devShells.${system} = {
-        # Le stesse shell dei template (templates/<nome>/shell.nix):
-        # per provare due righe senza creare un progetto.
+        # The same shells as the templates (templates/<name>/shell.nix):
+        # for trying out a couple of lines without creating a project.
         c      = shell "c";
         rust   = shell "rust";
         zig    = shell "zig";
         python = shell "python";
 
-        # Arsenale CTF 🚩 (gef è già caricato da ~/.gdbinit, vedi home/dev.nix)
+        # CTF arsenal 🚩 (gef is already loaded by ~/.gdbinit, see home/dev.nix)
         ctf = pkgs.mkShell {
           packages = with pkgs; [
             # pwn
             gdb
             gef
-            pwninit          # patchelf + libc + template exploit in un colpo
+            pwninit          # patchelf + libc + exploit template in one go
             patchelf
             ropgadget
             one_gadget
@@ -148,39 +150,39 @@
             hexyl
             strace
             ltrace
-            # rete (la GUI di wireshark è a sistema in programs.wireshark)
+            # network (the wireshark GUI is system-wide, in programs.wireshark)
             termshark
             wireshark-cli    # tshark
             netcat-openbsd
             socat
             nmap
-            # ghidra   # ~1 GB: scommenta quando ti serve davvero
+            # ghidra   # ~1 GB: uncomment when you really need it
           ];
         };
       };
 
-      # ── Template per i progetti: ogni repo ha il SUO flake + devshell ──
-      # Nella cartella del nuovo progetto:
+      # ── Project templates: every repo has ITS OWN flake + devshell ──
+      # In the new project's folder:
       #     nix flake init -t ~/nixos-config#c && direnv allow
-      # (o #rust, #zig, #python). Poi editi templates/<nome>/shell.nix
-      # copiato nel progetto per aggiungere librerie. I toolchain non
-      # toccano mai il sistema.
+      # (or #rust, #zig, #python). Then you edit the copy of
+      # templates/<name>/shell.nix in the project to add libraries. The
+      # toolchains never touch the system.
       templates = {
         c = {
           path = ./templates/c;
-          description = "devshell C: gcc/meson/ninja/clangd/gdb + raylib e bullet";
+          description = "C devshell: gcc/meson/ninja/clangd/gdb + raylib and bullet";
         };
         rust = {
           path = ./templates/rust;
-          description = "devshell Rust: cargo/rustc/rust-analyzer/clippy (stable da nixpkgs)";
+          description = "Rust devshell: cargo/rustc/rust-analyzer/clippy (stable from nixpkgs)";
         };
         zig = {
           path = ./templates/zig;
-          description = "devshell Zig: zig + zls";
+          description = "Zig devshell: zig + zls";
         };
         python = {
           path = ./templates/python;
-          description = "devshell Python: interprete con librerie da nixpkgs, pyright, ruff, uv";
+          description = "Python devshell: interpreter with libraries from nixpkgs, pyright, ruff, uv";
         };
       };
     };

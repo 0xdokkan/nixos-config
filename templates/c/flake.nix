@@ -1,5 +1,5 @@
 {
-  description = "Progetto C — toolchain e librerie nella devshell, non a sistema";
+  description = "C project — toolchain and libraries in the devshell, not system-wide";
 
   inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
@@ -9,8 +9,8 @@
       pkgs = nixpkgs.legacyPackages.${system};
     in
     {
-      # `nix develop`, o automatico con direnv (`use flake` nell'.envrc)
-      # I pacchetti sono in shell.nix: edita quello.
+      # `nix develop`, or automatic with direnv (`use flake` in the .envrc)
+      # The packages are in shell.nix: edit that one.
       devShells.${system}.default = import ./shell.nix { inherit pkgs; };
     };
 }

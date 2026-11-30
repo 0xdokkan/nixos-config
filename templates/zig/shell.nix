@@ -1,4 +1,4 @@
-# devshell Zig
+# Zig devshell
 { pkgs }:
 
 pkgs.mkShell {

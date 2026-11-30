@@ -1,8 +1,8 @@
 { pkgs, repoPath, hostName }:
 
 let
-  # Il pin di Codex alpha (home/codex-alpha.json) non è un input del
-  # flake: dopo `nix flake update` lo aggiorna questo script.
+  # The Codex alpha pin (home/codex-alpha.json) is not a flake input:
+  # after `nix flake update` it is updated by this script.
   codexAlphaUpdate = pkgs.writeShellApplication {
     name = "codex-alpha-update";
     runtimeInputs = with pkgs; [ coreutils curl jq nix ];

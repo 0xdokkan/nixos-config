@@ -1,11 +1,12 @@
-"""Gli script di dotfiles/mango/scripts con comandi finti al posto di mango,
-rofi, awww & co.: nessuno tocca il compositor, gli appunti o i file veri.
+"""The scripts in dotfiles/mango/scripts with fake commands in place of mango,
+rofi, awww & co.: none of them touches the compositor, the clipboard or the
+real files.
 
     python mango-scripts.py SCRIPTS_DIR BINDS_CONF
 
-Ogni comando finto registra argomenti e stdin in calls.jsonl e risponde
-secondo le regole del test (stdout, codice di uscita, una volta sola...).
-filesearch.sh e gamemode.sh hanno i loro test (filesearch.py, gamemode.nix).
+Every fake command records arguments and stdin in calls.jsonl and answers
+according to the rules of the test (stdout, exit code, only once...).
+filesearch.sh and gamemode.sh have their own tests (filesearch.py, gamemode.nix).
 """
 
 import json
@@ -107,7 +108,7 @@ def test_dontkillsteam(h: Harness):
         calls, _ = h.run("dontkillsteam.sh", rules=rules)
         assert cmds(calls)[1:] == [["xdotool", "getactivewindow", "windowunmap"]], calls
 
-    # xdotool non ce la fa: Steam si chiude come le altre finestre.
+    # xdotool fails: Steam closes like the other windows.
     calls, _ = h.run("dontkillsteam.sh", rules=rules + [{"cmd": "xdotool", "status": 1}])
     assert cmds(calls)[-1] == ["mmsg", "dispatch", "killclient"]
 
@@ -128,7 +129,7 @@ def test_windowpin(h: Harness):
     assert dispatched(client(is_global=True)) == ["togglefloating", "centerwin"]
     assert dispatched(client(is_floating=True, is_global=True)) == ["toggleglobal", "togglefloating"]
     assert dispatched('{"error":"no focused client"}\n') == []
-    # mango rifiuta il comando: si ferma con errore, senza andare avanti.
+    # mango rejects the command: it stops with an error, without going on.
     error = [{"cmd": "mmsg", "args": "dispatch togglefloating", "stdout": '{"error":"unknown function"}\n'}]
     assert dispatched(client(), error, status=1) == ["togglefloating"]
 
@@ -139,7 +140,7 @@ def test_keyboardswitch(h: Harness):
     calls, _ = h.run("keyboardswitch.sh", rules=rules)
     assert cmds(calls)[0] == ["mmsg", "dispatch", "switch_keyboard_layout"]
     assert cmds(calls)[-1][0] == "notify-send" and cmds(calls)[-1][-1] == "us"
-    # Senza demone delle notifiche il cambio di layout è comunque fatto.
+    # Without a notification daemon the layout switch is done anyway.
     h.run("keyboardswitch.sh", rules=rules + [{"cmd": "notify-send", "status": 1}])
 
 
@@ -154,7 +155,7 @@ def test_nightlight(h: Harness):
         _, result = h.run("nightlight.sh", "status", rules=at(kelvin))
         assert result.stdout == f"{expected}\n"
     _, result = h.run("nightlight.sh", "status", rules=[{"cmd": "busctl", "status": 1}])
-    assert result.stdout == "false\n", "servizio fermo = luce spenta"
+    assert result.stdout == "false\n", "service stopped = light off"
 
     for state, kelvin in (("true", "4000"), ("false", "6500")):
         calls, _ = h.run("nightlight.sh", "toggle", rules=at(4000 if state == "false" else 6500),
@@ -166,7 +167,7 @@ def test_nightlight(h: Harness):
     for arg, kelvin in (("on", "4000"), ("off", "6500")):
         calls, _ = h.run("nightlight.sh", arg)
         assert cmds(calls) == [set_ + [kelvin]]
-    h.run("nightlight.sh", "boh", status=2)
+    h.run("nightlight.sh", "dunno", status=2)
 
 
 def test_powermenu(h: Harness):
@@ -176,7 +177,7 @@ def test_powermenu(h: Harness):
         calls, _ = h.run("powermenu.sh", rules=[{"cmd": "rofi", "stdout": f"{index}\n"}])
         assert calls[0]["cmd"] == "rofi" and "-no-custom" in calls[0]["args"]
         labels = [line.split("  ", 1)[1] for line in calls[0]["stdin"].splitlines()]
-        assert labels == ["Blocca", "Esci da mango", "Sospendi", "Riavvia", "Spegni"], labels
+        assert labels == ["Lock", "Log out", "Suspend", "Reboot", "Shut down"], labels
         assert cmds(calls)[1:] == [action], calls
     for rules in ([{"cmd": "rofi", "status": 1}], [{"cmd": "rofi", "stdout": "9\n"}]):
         calls, _ = h.run("powermenu.sh", rules=rules)
@@ -184,25 +185,25 @@ def test_powermenu(h: Harness):
 
 
 def test_clipboard(h: Harness):
-    history = [{"cmd": "cliphist", "args": "list", "stdout": "12\tciao\n7\tvecchio\n"},
-               {"cmd": "cliphist", "args": "decode", "stdout": "ciao"}]
-    calls, _ = h.run("clipboard.sh", rules=history + [{"cmd": "rofi", "stdout": "12\tciao\n"}])
+    history = [{"cmd": "cliphist", "args": "list", "stdout": "12\thello\n7\told\n"},
+               {"cmd": "cliphist", "args": "decode", "stdout": "hello"}]
+    calls, _ = h.run("clipboard.sh", rules=history + [{"cmd": "rofi", "stdout": "12\thello\n"}])
     rofi = next(c for c in calls if c["cmd"] == "rofi")
-    assert rofi["stdin"] == "12\tciao\n7\tvecchio\n"
+    assert rofi["stdin"] == "12\thello\n7\told\n"
     joined = " ".join(rofi["args"])
     assert "-display-columns 2" in joined and "-kb-custom-1 Shift+Delete" in joined
     assert rofi["args"][rofi["args"].index("-kb-delete-entry") + 1] == ""
     decode = next(c for c in calls if c["args"][:1] == ["decode"])
-    assert decode["stdin"] == "12\tciao\n"
-    assert cmds(calls)[-1] == ["wl-copy"] and calls[-1]["stdin"] == "ciao"
+    assert decode["stdin"] == "12\thello\n"
+    assert cmds(calls)[-1] == ["wl-copy"] and calls[-1]["stdin"] == "hello"
 
-    # Shift+Canc (uscita 10) cancella e riapre; poi Esc.
-    rules = history + [{"cmd": "rofi", "stdout": "7\tvecchio\n", "status": 10, "once": True},
+    # Shift+Del (exit 10) deletes and reopens; then Esc.
+    rules = history + [{"cmd": "rofi", "stdout": "7\told\n", "status": 10, "once": True},
                        {"cmd": "rofi", "status": 1}]
     calls, _ = h.run("clipboard.sh", rules=rules)
     assert [c["cmd"] + " " + c["args"][0] if c["args"] else c["cmd"] for c in calls] == [
         "cliphist list", "rofi -dmenu", "cliphist delete", "cliphist list", "rofi -dmenu"]
-    assert calls[2]["stdin"] == "7\tvecchio\n"
+    assert calls[2]["stdin"] == "7\told\n"
 
     calls, _ = h.run("clipboard.sh", rules=history + [{"cmd": "rofi", "status": 1}])
     assert "wl-copy" not in [c["cmd"] for c in calls]
@@ -223,7 +224,7 @@ def test_screenshot(h: Harness):
     assert notify["args"][notify["args"].index("-i") + 1] == grim["args"][2]
 
     calls, _ = h.run("screenshot.sh", "region", rules=[{"cmd": "slurp", "status": 1}], env=env)
-    assert [c["cmd"] for c in calls] == ["slurp"], "Esc durante la selezione"
+    assert [c["cmd"] for c in calls] == ["slurp"], "Esc during the selection"
 
     monitors = json.dumps({"monitors": [{"name": "DP-1", "active": False},
                                         {"name": "eDP-1", "active": True}]})
@@ -237,17 +238,17 @@ def test_screenshot(h: Harness):
     assert calls[-1]["stdin"] == "PNG"
 
     h.run("screenshot.sh", "region", rules=region + [{"cmd": "notify-send", "status": 1}], env=env)
-    h.run("screenshot.sh", "boh", env=env, status=2)
-    assert list(shots.glob("*.png")), "la cartella si crea da sola"
+    h.run("screenshot.sh", "dunno", env=env, status=2)
+    assert list(shots.glob("*.png")), "the folder is created on its own"
 
 
 def test_wallpaper(h: Harness):
     walls = h.root / "Wall papers"
     walls.mkdir()
-    names = ["c d.webp", "a.png", "b.JPG", "-trattino.png", "note.txt", "a capo\n.png"]
+    names = ["c d.webp", "a.png", "b.JPG", "-dash.png", "note.txt", "newline\n.png"]
     for name in names:
         (walls / name).write_text("img")
-    images = [str(walls / n) for n in sorted(["c d.webp", "a.png", "b.JPG", "-trattino.png"])]
+    images = [str(walls / n) for n in sorted(["c d.webp", "a.png", "b.JPG", "-dash.png"])]
     state_home = h.root / "state"
     state = state_home / "wallpaper" / "current"
     default = h.root / "default.png"
@@ -270,13 +271,13 @@ def test_wallpaper(h: Harness):
         assert shown(step)[-1] == images[index], (step, index)
         assert current() == images[index]
 
-    # Lo sfondo attuale non è (più) nella cartella.
-    state.write_text("/altrove.png\n")
+    # The current wallpaper is not in the folder (any more).
+    state.write_text("/elsewhere.png\n")
     assert shown("next")[-1] == images[0]
-    state.write_text("/altrove.png\n")
+    state.write_text("/elsewhere.png\n")
     assert shown("prev")[-1] == images[-1]
 
-    # awww fallisce: lo stato non cambia.
+    # awww fails: the state does not change.
     before = current()
     shown("next", rules=[{"cmd": "awww", "args": "img *", "status": 1}], status=1)
     assert current() == before
@@ -286,7 +287,7 @@ def test_wallpaper(h: Harness):
     assert {"-show-icons", "-no-custom"} <= set(rofi["args"]) and "-format" in rofi["args"]
     entries = rofi["stdin"].splitlines()
     assert entries[2] == f"{Path(images[2]).name}\0icon\x1f{images[2]}", entries
-    assert len(entries) == 4, "note.txt e il nome con a capo restano fuori"
+    assert len(entries) == 4, "note.txt and the name with a newline stay out"
     assert current() == images[2]
     for rules in ([{"cmd": "rofi", "status": 1}], [{"cmd": "rofi", "stdout": "x\n"}],
                   [{"cmd": "rofi", "stdout": "99\n"}]):
@@ -296,16 +297,16 @@ def test_wallpaper(h: Harness):
     assert shown("restore") == ["img", "--transition-type", "none", images[2]]
     state.unlink()
     assert shown("restore") == ["img", "--transition-type", "none", str(default)]
-    assert current() is None, "lo sfondo di serie non diventa una scelta"
+    assert current() is None, "the stock wallpaper does not become a choice"
     state.parent.mkdir(parents=True, exist_ok=True)
-    state.write_text(str(walls / "cancellato.png") + "\n")
+    state.write_text(str(walls / "deleted.png") + "\n")
     assert shown("restore")[-1] == str(default)
 
     shutil.rmtree(walls)
     walls.mkdir()
     calls, _ = h.run("wallpaper.sh", "next", env=env, status=1)
     assert [c["cmd"] for c in calls] == ["notify-send"]
-    h.run("wallpaper.sh", "boh", env=env, status=2)
+    h.run("wallpaper.sh", "dunno", env=env, status=2)
 
 
 def test_cheatsheet(h: Harness, binds: Path):
@@ -314,20 +315,20 @@ def test_cheatsheet(h: Harness, binds: Path):
     lines = result.stdout.splitlines()
     rows = dict(re.split(r" {3,}", line, maxsplit=1) for line in lines)
     expected = {
-        "Mod+Q / Alt+F4": "Chiudi finestra (Steam va in tray)",
-        "Mod+Shift+/": "Cheatsheet di questi tasti",
-        "Mod+Space / A / Tab / Shift+A": "Avvia app (rofi)",
-        "Mod+1..0": "Vai al tag",
-        "Mod+.": "Impila nella colonna a destra / esci",
-        "Mod+Alt+P / Stamp": "Screenshot dello schermo",
-        "Mod+Alt+→": "Sfondo successivo",
-        "Mod+Backspace": "Menu di spegnimento",
-        "Mod+Shift+M / Alt+Invio": "Schermo intero",
+        "Mod+Q / Alt+F4": "Close window (Steam goes to the tray)",
+        "Mod+Shift+/": "Cheatsheet of these keys",
+        "Mod+Space / A / Tab / Shift+A": "App launcher (rofi)",
+        "Mod+1..0": "Go to the tag",
+        "Mod+.": "Stack into the column on the right / leave",
+        "Mod+Alt+P / Print": "Screenshot of the screen",
+        "Mod+Alt+→": "Next wallpaper",
+        "Mod+Backspace": "Power menu",
+        "Mod+Shift+M / Alt+Enter": "Fullscreen",
     }
     for keys, desc in expected.items():
         assert rows.get(keys) == desc, (keys, rows.get(keys))
-    # Una riga per descrizione, tutte le descrizioni nella stessa colonna
-    # (le frecce contano un carattere: gawk gira in C.UTF-8).
+    # One row per description, all the descriptions in the same column
+    # (the arrows count as one character: gawk runs in C.UTF-8).
     descs = []
     for line in binds.read_text().splitlines():
         if line.startswith("#:"):

@@ -1,36 +1,36 @@
-# ══ I check del flake: `nix flake check` ═════════════════════════════
-# Li espone flake.nix (checks.<system>) e li lancia nixup a ogni
-# aggiornamento, prima di costruire il sistema. Girano senza sessione
-# grafica: config e script di mango, i pezzi del desktop, idle e lock,
-# nixup stesso, il pin di Codex, le impostazioni di sistema.
+# ══ The flake's checks: `nix flake check` ════════════════════════════
+# flake.nix exposes them (checks.<system>) and nixup runs them at every
+# update, before building the system. They need no graphical session:
+# mango's config and scripts, the pieces of the desktop, idle and lock,
+# nixup itself, the Codex pin, the system settings.
 #
-# Chi ha un test suo sta in un file accanto (<nome>.nix + <nome>.py);
-# qui sotto restano quelli che leggono la configurazione valutata dei
-# due host.
+# A check with its own test lives in a file next to this one
+# (<name>.nix + <name>.py); the ones below read the evaluated
+# configuration of the two hosts.
 { self, pkgs, system, nix-index-database }:
 
 let
   inherit (pkgs) lib;
 
-  # I due host. Il portatile è anche il campione per i check che guardano
-  # una home sola: i moduli in home/ sono gli stessi sui due pc.
+  # The two hosts. The laptop is also the sample for checks that look at
+  # a single home: the modules in home/ are the same on both machines.
   vip = self.nixosConfigurations.armoredcoreVIP;
   vif = self.nixosConfigurations.armoredcoreVIF;
-  configs = [ vip.config vif.config ];   # sempre in quest'ordine
+  configs = [ vip.config vif.config ];   # always in this order
   homeOf = c: c.home-manager.users.dokkan;
   homes = map homeOf configs;
   isLaptop = c: c.host.laptop;
 in
 {
-  # La config di mango con i valori di default (layout us, nessuna riga
-  # dell'host): `mango -p` su config.conf e gaming.conf. Quelle vere dei
-  # due host, le cartelle che home/mango.nix linka, le costruisce
-  # mango-regressions più sotto.
+  # The mango config with default values (us layout, no host lines):
+  # `mango -p` on config.conf and gaming.conf. The real ones of the two
+  # hosts, the folders that home/mango.nix links, are built by
+  # mango-regressions further down.
   mango-config = import ../home/mango-configs.nix { inherit pkgs; };
-  # Le righe di un host (host.mango.extraConfig, hosts/options.nix)
-  # finiscono in host.conf e passano anche loro da `mango -p`: una regola
-  # dei monitor scritta bene si builda, anche insieme a un'opzione che la
-  # config condivisa imposta già; una chiave sbagliata ferma il build.
+  # A host's lines (host.mango.extraConfig, hosts/options.nix) end up in
+  # host.conf and go through `mango -p` too: a well-formed monitor rule
+  # builds, even next to an option the shared config already sets; a
+  # wrong key stops the build.
   mango-host-config =
     let
       withHost = hostConfig: import ../home/mango-configs.nix { inherit pkgs hostConfig; };
@@ -39,7 +39,7 @@ in
         ${rule}
         border_px=3
       '';
-      # "refesh": il build deve fallire, e per mano del nostro controllo.
+      # "refesh": the build must fail, and because of our own check.
       bad = pkgs.testers.testBuildFailure (withHost ''
         monitor_rule=name:^DP-1$,width:2560,height:1440,refesh:144
       '');
@@ -47,12 +47,12 @@ in
     pkgs.runCommand "mango-host-config-checked" { } ''
       grep -qxF ${lib.escapeShellArg rule} ${good}/host.conf
       grep -qx 'border_px=3' ${good}/host.conf
-      grep -q 'mango -p: config.conf non' ${bad}/testBuildFailure.log
+      grep -q 'mango -p: config.conf is not' ${bad}/testBuildFailure.log
       touch "$out"
     '';
   mango-regressions =
     let
-      # le cartelle VERE che home-manager linka su ciascun host
+      # the REAL folders that home-manager links on each host
       mangoDir = host: (homeOf host.config).xdg.configFile."mango".source;
     in
     pkgs.runCommand "mango-regressions-checked" {
@@ -63,8 +63,8 @@ in
         --desktop ${mangoDir vif}
       touch "$out"
     '';
-  # La sessione: SDDM lancia il wrapper, il target esiste, keyring e
-  # PAM di hyprlock ci sono, niente niri né hypridle.
+  # The session: SDDM launches the wrapper, the target exists, the
+  # keyring and hyprlock's PAM stack are there, no niri and no hypridle.
   mango-session =
     let
       valid = c: let home = homeOf c; in
@@ -91,19 +91,19 @@ in
       test -x ${mango}/bin/mango && test -x ${mango}/bin/mmsg
       touch "$out"
     '';
-  # Gli script dei bind: ShellCheck, comandi finti, nessuno mancante.
-  # gamemode e filesearch hanno i loro test, più vecchi e più fitti.
+  # The bind scripts: ShellCheck, fake commands, none missing.
+  # gamemode and filesearch have their own tests, older and denser.
   mango-scripts = import ./mango-scripts.nix {
     inherit pkgs;
     scripts = import ../home/mango-scripts.nix { inherit pkgs; };
     home = homeOf vip.config;
   };
   mango-gamemode = import ./gamemode.nix { inherit pkgs; };
-  # idle.py con bus, locker e power manager simulati, più il controllo
-  # sulla riga con cui hyprlock conferma il lock.
+  # idle.py with a simulated bus, locker and power manager, plus the
+  # check on the line hyprlock prints to confirm the lock.
   idle = import ./idle.nix { inherit pkgs; };
-  # I pezzi del desktop ci sono, su entrambi gli host, e partono con
-  # la sessione grafica.
+  # The pieces of the desktop are there, on both hosts, and start with
+  # the graphical session.
   desktop-integration =
     let
       boundToSession = unit:
@@ -146,7 +146,7 @@ in
       nativeBuildInputs = [ pkgs.jq python home.programs.rofi.finalPackage home.programs.hyprlock.package ];
     } ''
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR XDG_CACHE_HOME=$TMPDIR
-      # Costruisce i wrapper (incluso ShellCheck), senza avviarli.
+      # Builds the wrappers (ShellCheck included), without starting them.
       test -x ${lib.escapeShellArg idleCommand}
       grep -q 'hyprlock.log' ${lib.escapeShellArg lockCommand}
       jq -e '.[0]["modules-left"] | index("mango/workspaces") != null' \
@@ -154,13 +154,13 @@ in
       grep -qx 'show_pass = wifi-qr' \
         ${home.xdg.configFile."networkmanager-dmenu/config.ini".source}
 
-      # rofi con un tema rotto torna in silenzio a quello di default:
-      # il tema letto deve essere il nostro.
+      # rofi with a broken theme silently falls back to the default one:
+      # the theme it reads must be ours.
       rofi -config ${rofiConfig} -dump-theme > theme
       grep -q 'accent: *rgba ( 122, 162, 247' theme
       grep -q 'width: *440px' theme
 
-      # swaync: la config rispetta lo schema della versione installata.
+      # swaync: the config follows the schema of the installed version.
       python - ${home.xdg.configFile."swaync/config.json".source} \
         ${home.services.swaync.package}/etc/xdg/swaync/configSchema.json <<'PY'
       import json, sys, jsonschema
@@ -168,8 +168,8 @@ in
       jsonschema.validators.validator_for(schema)(schema).validate(config)
       PY
 
-      # hyprlock legge la config prima di cercare il display: gli
-      # errori (opzioni inesistenti) arrivano anche senza Wayland.
+      # hyprlock reads the config before looking for the display: errors
+      # (options that do not exist) show up even without Wayland.
       hyprlock -c ${home.xdg.configFile."hypr/hyprlock.conf".source} > hyprlock.log 2>&1 || true
       cat hyprlock.log
       grep -q "Couldn't connect to a wayland compositor" hyprlock.log
@@ -183,8 +183,8 @@ in
     touch "$out"
   '';
   lazyvim-nix = import ./lazyvim-nix.nix { inherit pkgs; };
-  # Il fiocco 3D di fastfetch: fotogrammi e player in un pty, con un
-  # fastfetch finto. Più la config vera: il logo statico è lo stesso.
+  # fastfetch's 3D snowflake: frames and player in a pty, with a fake
+  # fastfetch. Plus the real config: the static logo is the same.
   fastfetch-spin = import ./fastfetch-spin.nix { inherit pkgs; };
   fastfetch-config =
     let
@@ -192,20 +192,20 @@ in
       spin = home.programs.fastfetch.package;
     in
     pkgs.runCommand "fastfetch-config-checked" { } ''
-      # fastfetch vero: fallisce se @LOGO@ ha rotto il JSON.
+      # the real fastfetch: it fails if @LOGO@ broke the JSON.
       ${spin.unwrapped}/bin/fastfetch --pipe false --structure Break \
         --config ${home.xdg.configFile."fastfetch/config.jsonc".source} > raw
       strip() { sed -e 's/\x1b\[[0-9;?]*[A-Za-z]//g' -e 's/[[:space:]]*$//' "$1"; }
       strip ${spin.logo.source} | grep -v '^$' > logo
       strip raw > shown
-      # tutte le righe del fiocco statico compaiono nell'output
+      # every line of the static snowflake appears in the output
       test "$(grep -cFf logo shown)" -ge "$(wc -l < logo)"
       touch "$out"
     '';
   nixup = import ./nixup.nix { inherit pkgs; };
-  # La riga di nixup che prende lo snapshot, provata con il Nix vero.
+  # The line of nixup that takes the snapshot, tried with the real Nix.
   nixup-snapshot = import ./nixup-snapshot.nix { inherit pkgs; };
-  # Menu, associazione ROM, CUE e salvataggi, senza giochi né GUI reali.
+  # Menu, choosing ROMs, CUE files and saves, without real games or a GUI.
   retro-suite = pkgs.runCommand "retro-suite-checked" {
     nativeBuildInputs = [ pkgs.python3 ];
   } ''
@@ -214,19 +214,19 @@ in
     touch "$out"
   '';
   retro-suite-package = self.packages.${system}.retro-suite;
-  # Costruisce il wrapper vero: writeShellApplication esegue ShellCheck.
-  # Il comando non viene avviato, quindi nessun update/switch nei test.
+  # Builds the real wrapper: writeShellApplication runs ShellCheck.
+  # The command is never started, so no update or switch in the tests.
   nixup-package = import ../home/nixup.nix {
     inherit pkgs;
     repoPath = "/home/dokkan/nixos-config";
     hostName = "armoredcoreVIP";
   };
-  # Codex alpha: lo script del pin con GitHub e Nix simulati, e il
-  # pacchetto vero alla versione del pin (lo scarica: è lo stesso del
-  # rebuild). La home di entrambi gli host deve usare proprio lui.
+  # Codex alpha: the pin script with simulated GitHub and Nix, and the
+  # real package at the pinned version (it is downloaded: the same one
+  # the rebuild uses). The home of both hosts must use exactly that.
   codex-alpha =
     let
-      # I pkgs del sistema, non quelli dei check: è il pacchetto del rebuild.
+      # The system's pkgs, not the checks': this is the package the rebuild uses.
       codex = import ../home/codex-alpha.nix { inherit (vip) pkgs; };
       usesAlpha = home: lib.any
         (p: (p.name or "") == "codex-keep-awake" && map toString (p.paths or [ ]) == [ codex.outPath ])
@@ -251,18 +251,18 @@ in
       && !home.programs.nix-index-database.comma.enable
       && home.programs.nix-index.package.outPath == expected.outPath
     ) homes;
-    # L'integrazione viene verificata senza scaricare l'intero DB
-    # a ogni test; il download avviene nel rebuild della home.
+    # The integration is verified without downloading the whole DB at
+    # every test; the download happens when the home is rebuilt.
     pkgs.runCommand "nix-index-integration-checked" { } ''
       touch "$out"
     '';
 
-  # Le impostazioni di sistema della review di novembre 2026: uguali
-  # sui due host, soglie di carica e i915 precoce solo sul portatile.
-  # Più la chiave di libvirt (hosts/common.nix): l'override usa la
-  # chiave dell'host, e l'unità upstream scrive e legge ancora lo
-  # stesso file con lo stesso nome. Se upstream cambia, l'override
-  # va rivisto: meglio scoprirlo qui che con libvirtd fermo.
+  # The system settings from the November 2026 review: the same on both
+  # hosts, charge thresholds and early i915 only on the laptop. Plus the
+  # libvirt key (hosts/common.nix): the override uses the host key, and
+  # the upstream unit still writes and reads the same file under the
+  # same name. If upstream changes, the override needs another look:
+  # better to find out here than with libvirtd down.
   system-baseline =
     let
       names = c: map (p: p.pname or "") c.environment.systemPackages;
@@ -275,8 +275,8 @@ in
         && !c.nix.channel.enable
         && c.virtualisation.docker.autoPrune.enable
         && c.services.earlyoom.enable
-        # earlyoom e smartd lo accendono entrambi: se uno dei due
-        # cambia idea, qui la valutazione fallisce subito.
+        # earlyoom and smartd both turn it on: if either changes its
+        # mind, evaluation fails right here.
         && c.services.systembus-notify.enable
         && c.programs.gamemode.enable
         && c.virtualisation.libvirtd.qemu.swtpm.enable
@@ -292,7 +292,7 @@ in
       key = "/var/lib/libvirt/secrets/secrets-encryption-key";
     in
     assert lib.all valid configs;
-    # Gli altri check si fidano di host.laptop: qui si fissa chi è cosa.
+    # The other checks trust host.laptop: this pins down who is what.
     assert map isLaptop configs == [ true false ];
     pkgs.runCommand "system-baseline-checked" { } ''
       ${lib.concatMapStrings (c: ''
@@ -306,8 +306,9 @@ in
       touch "$out"
     '';
 
-  # Verifica i font realmente risolti e i file generati, senza attivare
-  # la home o dipendere dai font della macchina che esegue il check.
+  # Checks the fonts actually resolved and the generated files, without
+  # activating the home or depending on the fonts of the machine that
+  # runs the check.
   desktop-settings =
     let
       osConfig = vip.config;

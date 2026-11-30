@@ -1,18 +1,17 @@
-Overview "a carosello" (cover flow) per mango: nuova opzione ov_carousel=1.
+"Carousel" (cover flow) overview for mango: new option ov_carousel=1.
 
-Una fila sola, centrata in verticale: la finestra a fuoco grande in mezzo,
-le altre sempre più piccole verso i lati. La fila è un anello: frecce
-(con o senza Mod), lo swipe a 3 dita (focusdir) e focusstack la fanno
-girare; Invio, Esc o il click chiudono l'overview sulla finestra scelta.
-L'ordine è per tag e poi per posizione sul tag, non per ultimo focus.
-Vale per toggleoverview/enteroverview; overcircle (l'alt-tab di mango)
-resta com'è.
+A single row, centred vertically: the focused window large in the middle,
+the others smaller and smaller towards the sides. The row is a ring: the
+arrows (with or without Mod), the 3-finger swipe (focusdir) and focusstack
+turn it; Enter, Esc or a click close the overview on the chosen window.
+The order is by tag and then by position on the tag, not by last focus.
+It applies to toggleoverview/enteroverview; overcircle (mango's alt-tab)
+stays as it is.
 
-Per mango 0.18.6 (flake.nix → mangoOverlay; le versioni prima erano per
-la 0.16.2 e la 0.18.0). Se un aggiornamento di nixpkgs la rompe, `nix
-flake check` fallisce su mango-config: si riporta la patch sul nuovo
-sorgente. Dalla 0.18.0 alla 0.18.6 è cambiato solo client_tile_resize,
-che ha perso il quarto argomento.
+For mango 0.18.6 (flake.nix → mangoOverlay; earlier versions were for
+0.16.2 and 0.18.0). If a nixpkgs update breaks it, `nix flake check`
+fails on mango-config: port the patch to the new source. From 0.18.0 to
+0.18.6 only client_tile_resize changed: it lost its fourth argument.
 
 diff --git a/include/mango/config/parse.h b/include/mango/config/parse.h
 index e7d6b86..623b848 100644

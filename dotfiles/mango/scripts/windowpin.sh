@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Mod+Shift+F: "pin" come in Hyprland. La finestra diventa flottante, va
-# al centro e resta visibile su tutti i tag (global in mango); ripremendo
-# torna nel layout, solo nel tag corrente.
+# Mod+Shift+F: "pin" as in Hyprland. The window becomes floating, goes
+# to the centre and stays visible on every tag (global in mango);
+# pressing again puts it back in the layout, only in the current tag.
 set -euo pipefail
 
 dispatch() {

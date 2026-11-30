@@ -1,22 +1,22 @@
 { config, lib, pkgs, aiPackages, ... }:
 
 let
-  # Protegge l'intera sessione CLI, anche mentre aspetta un nuovo prompt.
-  # L'inibitore riguarda solo sleep: il desktop continua a bloccare e spegnere
-  # lo schermo. systemd lo rilascia quando il comando termina.
+  # Protects the whole CLI session, even while it waits for a new prompt.
+  # The inhibitor only covers sleep: the desktop still locks and turns off
+  # the screen. systemd releases it when the command ends.
   keepAwake = package: command:
     let
       launcher = pkgs.writeShellScript command ''
         exec ${pkgs.systemd}/bin/systemd-inhibit \
           --what=sleep --mode=block --no-ask-password \
-          --who=${command} --why="Sessione ${command} aperta" \
+          --who=${command} --why="${command} session open" \
           -- ${lib.getExe' package command} "$@"
       '';
     in
     pkgs.symlinkJoin {
       name = "${package.pname}-keep-awake";
       paths = [ package ];
-      # Conserva completamenti, risorse e binari ausiliari del pacchetto.
+      # Keeps the package's completions, resources and auxiliary binaries.
       postBuild = ''
         ln -sfn ${launcher} "$out/bin/${command}"
       '';
@@ -26,17 +26,17 @@ in
 {
   programs.git = {
     enable = true;
-    # (HM recente: userName/userEmail sono diventati settings.user.*)
+    # (recent HM: userName/userEmail have become settings.user.*)
     settings.user = {
       name = "Dokkan";
       email = "ashigaruimpero@gmail.com";
     };
     # settings.init.defaultBranch = "main";
-    # era ~/.config/git/ignore
+    # was ~/.config/git/ignore
     ignores = [ "**/.claude/settings.local.json" ];
   };
 
-  # gh + credential helper per github.com e gist.github.com, come su Arch
+  # gh + credential helper for github.com and gist.github.com, as on Arch
   programs.gh = {
     enable = true;
     gitCredentialHelper.enable = true;
@@ -44,8 +44,8 @@ in
 
   programs.lazygit.enable = true;
 
-  # direnv: entri nella cartella di un progetto con `.envrc` (`use flake`)
-  # e la devshell si carica da sola. Vedi templates/c nel flake.
+  # direnv: enter the folder of a project that has an `.envrc` (`use flake`)
+  # and the devshell loads by itself. See templates/c in the flake.
   programs.direnv = {
     enable = true;
     nix-direnv.enable = true;
@@ -55,65 +55,66 @@ in
     enable = true;
     defaultEditor = true;
     viAlias = true;
-    vimAlias = true;   # era `alias vim=nvim` nel .zshrc
-    # Tool iniettati nel PATH di nvim (e SOLO di nvim, via wrapper):
+    vimAlias = true;   # was `alias vim=nvim` in .zshrc
+    # Tools injected into nvim's PATH (and ONLY nvim's, via the wrapper):
     extraPackages = with pkgs; [
-      # treesitter compila i parser a runtime → gli serve un compiler
+      # treesitter compiles parsers at runtime → it needs a compiler
       gcc
       gnumake
-      # nvim-treesitter (branch main) installa i parser tramite la CLI
+      # nvim-treesitter (main branch) installs parsers through the CLI
       tree-sitter
       # telescope & co.
       ripgrep
       fd
-      # ── LSP/tool "da editor", non legati a un progetto ──
-      lua-language-server   # per la config di nvim stessa
-      nil                   # Nix (extras.lang.nix è in lazyvim.json)
-      stylua                # formatter lua (LazyVim lo vorrebbe da mason)
-      # I toolchain-LSP (clangd, gopls, rust-analyzer, jdtls...) vivono
-      # nelle devshell per-progetto insieme al compiler: nvim li trova nel
-      # PATH quando lo apri da dentro `nix develop` / direnv.
+      # ── "editor" LSPs and tools, not tied to a project ──
+      lua-language-server   # for the nvim config itself
+      nil                   # Nix (extras.lang.nix is in lazyvim.json)
+      stylua                # lua formatter (LazyVim would want it from mason)
+      # The toolchain LSPs (clangd, gopls, rust-analyzer, jdtls...) live in
+      # the per-project devshells together with the compiler: nvim finds
+      # them in PATH when you open it from inside `nix develop` / direnv.
     ];
   };
 
-  # ══ La config nvim: strategia (B), symlink "live" DENTRO il repo ═════
-  # LazyVim/lazy.nvim scrivono lazy-lock.json e i plugin li scaricano loro
-  # in ~/.local/share/nvim: con il file nello store (read-only) il lockfile
-  # non sarebbe scrivibile e ogni tweak = rebuild. Così invece editi al
-  # volo e resta comunque versionato. Richiede il repo in ~/nixos-config.
+  # ══ The nvim config: strategy (B), "live" symlink INTO the repo ══════
+  # LazyVim/lazy.nvim write lazy-lock.json and download the plugins
+  # themselves into ~/.local/share/nvim: with the file in the store
+  # (read-only) the lockfile would not be writable and every tweak =
+  # rebuild. This way you edit on the fly and it is still versioned.
+  # Requires the repo in ~/nixos-config.
   xdg.configFile."nvim".source = config.lib.file.mkOutOfStoreSymlink
     "${config.home.homeDirectory}/nixos-config/dotfiles/nvim";
-  # programs.neovim genera un suo ~/.config/nvim/init.lua (contiene solo
-  # `vim.g.loaded_*_provider=0`): con la cartella intera symlinkata sopra
-  # il build fallisce ("file outside $HOME"). Lo spegniamo: l'init.lua
-  # vero è quello di LazyVim. Se :checkhealth si lamenta dei provider
-  # python/ruby/node/perl, metti quelle righe in lua/config/options.lua.
+  # programs.neovim generates its own ~/.config/nvim/init.lua (containing
+  # only `vim.g.loaded_*_provider=0`): with the whole folder symlinked on
+  # top the build fails ("file outside $HOME"). We turn it off: the real
+  # init.lua is LazyVim's. If :checkhealth complains about the providers
+  # (python/ruby/node/perl), put those lines in lua/config/options.lua.
   xdg.configFile."nvim/init.lua".enable = lib.mkForce false;
 
-  # 🚩 gef dentro gdb — anche quando pwntools fa gdb.attach() e lancia
-  # `gdb` liscio. (Era `source /usr/share/gef/gef.py` su Arch.)
+  # 🚩 gef inside gdb — even when pwntools does gdb.attach() and launches
+  # plain `gdb`. (It was `source /usr/share/gef/gef.py` on Arch.)
   home.file.".gdbinit".text = "source ${pkgs.gef}/share/gef/gef.py";
 
   home.packages = with pkgs; [
-    # Release dal flake llm-agents, non dal nixpkgs del sistema.
-    # Il wrapper anti-sospensione resta valido anche dopo gli aggiornamenti.
+    # Releases from the llm-agents flake, not from the system's nixpkgs.
+    # The anti-suspend wrapper stays valid after updates too.
     (keepAwake aiPackages.claude-code "claude")
-    # Codex invece segue il canale alpha, con i binari ufficiali di GitHub
-    # (codex-alpha.nix). Per tornare alla stabile di llm-agents:
+    # Codex instead follows the alpha channel, with the official GitHub
+    # binaries (codex-alpha.nix). To go back to llm-agents' stable release:
     #   (keepAwake aiPackages.codex "codex")
     (keepAwake (import ./codex-alpha.nix { inherit pkgs; }) "codex")
     aiPackages.claude-desktop
-    # La preview ufficiale usa XWayland: il supporto Wayland nativo è
-    # sperimentale. Questo flag prevale su quello aggiunto per NIXOS_OZONE_WL.
+    # The official preview uses XWayland: native Wayland support is
+    # experimental. This flag overrides the one added for NIXOS_OZONE_WL.
     (aiPackages.chatgpt.override { commandLineArgs = "--ozone-platform=x11"; })
     opencode
-    # ═══ DOTTRINA DEVSHELL ═══════════════════════════════════════════
-    # NIENTE toolchain globali qui! go/rustup/jdk/python/meson/raylib/
-    # odin/bullet vivono nei `nix develop` per-progetto.
-    # Pronti nel flake.nix di questo repo:
-    #   - scratch, da ovunque:  nix develop ~/nixos-config#c   (o rust/zig/python/ctf)
-    #   - nuovo progetto:       nix flake init -t ~/nixos-config#c && direnv allow
-    # postgresql: idem, per-progetto con PGDATA=./.pgdata (git-ignorato).
+    # ═══ DEVSHELL DOCTRINE ═══════════════════════════════════════════
+    # NO global toolchains here! go/rustup/jdk/python/meson/raylib/
+    # odin/bullet live in per-project `nix develop` shells.
+    # Ready in this repo's flake.nix:
+    #   - scratch, from anywhere:  nix develop ~/nixos-config#c   (or rust/zig/python/ctf)
+    #   - new project:             nix flake init -t ~/nixos-config#c && direnv allow
+    # postgresql: same, per-project with PGDATA=./.pgdata (git-ignored).
     # ═════════════════════════════════════════════════════════════════
   ];
 }

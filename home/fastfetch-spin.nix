@@ -1,15 +1,15 @@
 { pkgs, fastfetch ? pkgs.fastfetch }:
 
 let
-  # Il fiocco occupa 44x20 celle (le celle sono alte il doppio della
-  # larghezza). 72 fotogrammi = 5 gradi l'uno; 2 giri in 3 secondi.
+  # The snowflake takes up 44x20 cells (cells are twice as tall as they
+  # are wide). 72 frames = 5 degrees each; 2 turns in 3 seconds.
   width = 44;
   height = 20;
   count = 72;
   padding = { top = 1; left = 2; right = 3; };
 
-  # I fotogrammi si calcolano una volta sola, al build: a runtime il player
-  # li ristampa e basta (niente Python o numpy nel PATH).
+  # The frames are computed only once, at build time: at runtime the player
+  # just reprints them (no Python or numpy in PATH).
   frames = pkgs.runCommand "nix-snowflake-3d-frames" {
     nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.numpy ])) ];
   } ''
@@ -35,8 +35,8 @@ let
     '';
   };
 in
-# Il pacchetto fastfetch completo (man, completion, flashfetch) con il solo
-# bin/fastfetch sostituito dal player.
+# The complete fastfetch package (man, completion, flashfetch) with only
+# bin/fastfetch replaced by the player.
 pkgs.symlinkJoin {
   name = "fastfetch-spin-${fastfetch.version or "0"}";
   paths = [ fastfetch ];
@@ -47,7 +47,7 @@ pkgs.symlinkJoin {
   passthru = {
     inherit frames player width height count;
     unwrapped = fastfetch;
-    # Il blocco "logo" di config.jsonc: stesso fiocco, statico, stessi margini.
+    # The "logo" block of config.jsonc: same snowflake, static, same margins.
     logo = {
       type = "file-raw";
       source = "${frames}/logo.txt";

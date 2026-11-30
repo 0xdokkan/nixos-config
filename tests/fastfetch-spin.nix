@@ -1,7 +1,7 @@
 { pkgs }:
 
 let
-  # Al posto di fastfetch: info fisse, e "REAL <argomenti>" per il resto.
+  # In place of fastfetch: fixed info, and "REAL <arguments>" for the rest.
   fakeFastfetch = pkgs.writeShellScriptBin "fastfetch" ''
     if [ "$*" = "--logo none --pipe false" ]; then
       printf '\033[?7l'
@@ -15,7 +15,7 @@ let
       printf 'REAL %s\n' "$*"
     fi
   '';
-  # Stessi fotogrammi e stesso player del pacchetto vero.
+  # Same frames and same player as the real package.
   spin = import ../home/fastfetch-spin.nix { inherit pkgs; fastfetch = fakeFastfetch; };
 in
 pkgs.runCommand "fastfetch-spin-checked" {

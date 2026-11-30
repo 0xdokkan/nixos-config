@@ -5,24 +5,24 @@ let
   inherit (osConfig.host) laptop;
 in
 {
-  # ══ waybar: la barra (Ctrl+Alt+W la nasconde) ═══════════════════════
-  # Una striscia sola con un bordo sottile, staccata dai bordi dello
-  # schermo, fatta come una finestra del terminale: stessi colori (Tokyo
-  # Night Storm), stessa trasparenza. Un solo colore d'accento, il blu.
-  #   sinistra  il fiocco (click: launcher), i tag 1–9 e 0 come numeri
-  #             (quello attivo in un riquadro pieno, quelli vuoti spenti)
-  #             e il titolo della finestra a fuoco
-  #   centro    giorno, data e ora
-  #   destra    tray, CPU e RAM (icone spente, che si accendono sopra
-  #             soglia), appunti, rete, bluetooth, volume, batteria
-  #             (portatile), spegnimento
-  # Niente icone delle app: provate (a colori e come glifi), non
-  # convincevano. I tag e il titolo vengono dai moduli di waybar per
-  # mango, che parlano con il suo IPC (MANGO_INSTANCE_SIGNATURE, importata
-  # nella sessione da mango-session-start).
+  # ══ waybar: the bar (Ctrl+Alt+W hides it) ═══════════════════════════
+  # A single strip with a thin border, detached from the screen edges,
+  # made like a terminal window: same colours (Tokyo Night Storm), same
+  # transparency. A single accent colour, blue.
+  #   left      the snowflake (click: launcher), the tags 1–9 and 0 as
+  #             numbers (the active one in a filled box, the empty ones
+  #             dim) and the title of the focused window
+  #   centre    day, date and time
+  #   right     tray, CPU and RAM (dim icons, which light up above the
+  #             threshold), clipboard, network, bluetooth, volume, battery
+  #             (laptop), power
+  # No app icons: tried (in colour and as glyphs), they were not
+  # convincing. The tags and the title come from waybar's modules for
+  # mango, which talk to its IPC (MANGO_INSTANCE_SIGNATURE, imported
+  # into the session by mango-session-start).
   programs.waybar = {
     enable = true;
-    systemd.enable = true;   # parte con graphical-session.target
+    systemd.enable = true;   # starts with graphical-session.target
     settings.main = {
       layer = "top";
       position = "top";
@@ -48,12 +48,12 @@ in
 
       "custom/launcher" = {
         format = "<big></big>";
-        tooltip-format = "Avvia un'app";
+        tooltip-format = "Launch an app";
         on-click = "rofi -show drun";
       };
 
-      # I tag come numeri, il decimo è lo 0 (Mod+0). Nell'overview mango
-      # ha un tag solo e il modulo mostra un bottone soltanto.
+      # The tags as numbers, the tenth is 0 (Mod+0). In the overview mango
+      # has a single tag and the module shows one button only.
       "mango/workspaces" = {
         format = "{icon}";
         format-icons = lib.genAttrs (map toString (lib.range 1 9)) lib.id // {
@@ -63,13 +63,13 @@ in
         on-click = "activate";
       };
 
-      # Il titolo della finestra a fuoco, senza icona.
+      # The title of the focused window, without an icon.
       "mango/window" = {
         format = "{title}";
         max-length = 40;
       };
 
-      # "Sunday 29 November  23:41"; il calendario nel tooltip.
+      # "Sunday 29 November  23:41"; the calendar in the tooltip.
       clock = {
         format = "{:%A %d %B   <span color='#${p.fg}'><b>%H:%M</b></span>}";
         tooltip-format = "<tt>{calendar}</tt>";
@@ -84,15 +84,15 @@ in
         };
       };
 
-      # Solo quando un'app ha un'icona nel tray (es. Steam chiuso con Mod+Q).
+      # Only when an app has a tray icon (e.g. Steam closed with Mod+Q).
       tray = {
         icon-size = 14;
         spacing = 8;
         show-passive-items = false;
       };
 
-      # CPU e RAM: solo l'icona, spenta. Si accende di giallo sopra il 70%
-      # e di rosso sopra il 90%; i numeri sono nel tooltip, htop al click.
+      # CPU and RAM: the icon only, dim. It lights up yellow above 70% and
+      # red above 90%; the numbers are in the tooltip, htop on click.
       cpu = {
         format = "󰻠";
         interval = 3;
@@ -116,12 +116,12 @@ in
 
       "custom/clipboard" = {
         format = "󰅇";
-        tooltip-format = "Cronologia appunti";
+        tooltip-format = "Clipboard history";
         on-click = "clipboard.sh";
       };
 
-      # Click: menu wifi (networkmanager_dmenu). Medio: password e QR.
-      # Il nome della rete è nel tooltip.
+      # Click: wifi menu (networkmanager_dmenu). Middle: password and QR.
+      # The network name is in the tooltip.
       network = {
         format-wifi = "{icon}";
         format-ethernet = "󰈀";
@@ -129,7 +129,7 @@ in
         format-icons = [ "󰤟" "󰤢" "󰤥" "󰤨" ];
         tooltip-format-wifi = "{essid} ({signalStrength}%)\n{ipaddr}";
         tooltip-format-ethernet = "{ifname}\n{ipaddr}";
-        tooltip-format-disconnected = "Nessuna rete";
+        tooltip-format-disconnected = "No network";
         on-click = "networkmanager_dmenu";
         on-click-middle = "wifi-qr";
       };
@@ -168,14 +168,14 @@ in
 
       "custom/power" = {
         format = "⏻";
-        tooltip-format = "Spegni, riavvia, esci…";
+        tooltip-format = "Shut down, reboot, log out…";
         on-click = "powermenu.sh";
       };
     };
 
-    # Testo grigio-azzurro su fondo scuro; il blu per ciò che è attivo o si
-    # clicca per primo, giallo e rosso solo per gli stati che chiedono
-    # attenzione.
+    # Grey-blue text on a dark background; blue for what is active or gets
+    # clicked first, yellow and red only for the states that ask for
+    # attention.
     style = ''
       * {
         font-family: "Monaspace Argon", "Symbols Nerd Font";
@@ -187,10 +187,10 @@ in
         text-shadow: none;
       }
 
-      /* Come una finestra di kitty: stesso fondo e stesso testo del tema
-         del terminale (Tokyo Night Storm, dotfiles/kitty/theme.conf),
-         stessa trasparenza (0.80 in dotfiles/mango/rules.conf) con il blur
-         dietro, bordo e raggio delle finestre non a fuoco. */
+      /* Like a kitty window: same background and same text as the terminal
+         theme (Tokyo Night Storm, dotfiles/kitty/theme.conf), same
+         transparency (0.80 in dotfiles/mango/rules.conf) with the blur
+         behind, border and radius of the unfocused windows. */
       window#waybar {
         background: alpha(#${p.bg}, 0.80);
         color: #${p.fgDark};
@@ -219,9 +219,9 @@ in
         color: #${p.blue};
       }
 
-      /* I tag: numeri, quello attivo in un riquadro pieno. Stretti: senza
-         min-width il tema GTK dà a ogni bottone almeno 16px di contenuto,
-         e dieci tag occupavano quasi il doppio. */
+      /* The tags: numbers, the active one in a filled box. Narrow: without
+         min-width the GTK theme gives every button at least 16px of
+         content, and ten tags took up almost twice as much. */
       #workspaces {
         margin-right: 8px;
       }
@@ -282,8 +282,8 @@ in
         -gtk-icon-effect: dim;
       }
 
-      /* Dove c'è solo un'icona, un po' più grande del testo; volume e
-         batteria fanno lo stesso con <big> nel loro format. */
+      /* Where there is only an icon, a little larger than the text; volume
+         and battery do the same with <big> in their format. */
       #cpu,
       #memory,
       #custom-clipboard,
@@ -293,7 +293,7 @@ in
         font-size: 14px;
       }
 
-      /* CPU e RAM stanno spente finché il carico è normale. */
+      /* CPU and RAM stay dim as long as the load is normal. */
       #cpu,
       #memory {
         color: #${p.dark3};

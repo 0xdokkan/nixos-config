@@ -1,8 +1,8 @@
-# Gli script di dotfiles/mango/scripts come comandi nel PATH, ognuno con
-# le sue dipendenze (runtimeInputs) e controllato da ShellCheck a
-# build-time. Li chiamano i bind di mango, waybar e swaync per nome
-# (wallpaper.sh, powermenu.sh...). È una funzione a sé perché la usa
-# anche `checks` nel flake.
+# The scripts in dotfiles/mango/scripts as commands in PATH, each with
+# its dependencies (runtimeInputs) and checked by ShellCheck at build
+# time. mango's binds, waybar and swaync call them by name
+# (wallpaper.sh, powermenu.sh...). It is a function of its own because
+# `checks` in the flake uses it too.
 { pkgs
 , rofi ? pkgs.rofi
 , wallpaper ? ../dotfiles/sddm/bg.png
@@ -11,7 +11,7 @@
 let
   script = name: runtimeInputs: extra: pkgs.writeShellApplication ({
     inherit name runtimeInputs;
-    # writeShellApplication mette già il suo shebang e set -euo pipefail.
+    # writeShellApplication already adds its shebang and set -euo pipefail.
     text = pkgs.lib.removePrefix "#!/usr/bin/env bash\n"
       (builtins.readFile (../dotfiles/mango/scripts + "/${name}"));
   } // extra);

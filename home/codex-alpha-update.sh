@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Porta home/codex-alpha.json alla release di Codex pubblicata per ultima
-# su GitHub (alpha o stabile) che abbia già il pacchetto Linux caricato.
-# Lo lancia nixup (all e ai) dalla radice del repository, dopo
-# `nix flake update`. I test usano questo stesso script con curl e nix
-# simulati (tests/codex-alpha.py).
+# Brings home/codex-alpha.json to the Codex release published last on
+# GitHub (alpha or stable) that already has the Linux package uploaded.
+# nixup (all and ai) runs it from the root of the repository, after
+# `nix flake update`. The tests use this same script with simulated curl
+# and nix (tests/codex-alpha.py).
 set -euo pipefail
 
 pin=${CODEX_ALPHA_PIN:-home/codex-alpha.json}
@@ -15,16 +15,16 @@ die() {
     exit 1
 }
 
-[[ -f "$pin" ]] || die "$pin non trovato (va lanciato dalla radice del repository)."
-current=$(jq -er '.version' "$pin") || die "$pin non ha una versione valida."
+[[ -f "$pin" ]] || die "$pin not found (run this from the root of the repository)."
+current=$(jq -er '.version' "$pin") || die "$pin has no valid version."
 
 releases=$(curl -fsSL --retry 3 -H 'Accept: application/vnd.github+json' "$api") \
-    || die 'impossibile leggere le release da GitHub.'
+    || die 'cannot read the releases from GitHub.'
 
-# Le release di Codex hanno il tag rust-v<versione>; rusty-v8-* sono altri
-# artefatti. Un'alpha appena pubblicata può non avere ancora il pacchetto:
-# in quel caso vale la precedente.
-# shellcheck disable=SC2016  # le variabili sono di jq, non della shell
+# Codex releases have the tag rust-v<version>; rusty-v8-* are other
+# artefacts. A freshly published alpha may not have the package yet:
+# in that case the previous one counts.
+# shellcheck disable=SC2016  # the variables are jq's, not the shell's
 latest=$(jq -ec --arg asset "$asset" '
     [ .[]
       | select((.draft | not) and (.tag_name | test("^rust-v[0-9]")))
@@ -35,20 +35,20 @@ latest=$(jq -ec --arg asset "$asset" '
           url: $file.browser_download_url } ]
     | sort_by(.published) | last
     | select(. != null)' <<<"$releases") \
-    || die "nessuna release con $asset."
+    || die "no release with $asset."
 version=$(jq -er '.version' <<<"$latest")
 url=$(jq -er '.url' <<<"$latest")
 
 if [[ "$version" == "$current" ]]; then
-    printf 'Codex: già alla %s.\n' "$current"
+    printf 'Codex: already at %s.\n' "$current"
     exit 0
 fi
 
-printf "Codex: %s → %s (scarico il pacchetto per calcolarne l'hash)\n" "$current" "$version"
+printf "Codex: %s → %s (downloading the package to compute its hash)\n" "$current" "$version"
 hash=$(nix store prefetch-file --json --hash-type sha256 "$url" | jq -er '.hash') \
-    || die "download di $url non riuscito: pin invariato."
+    || die "download of $url failed: pin unchanged."
 
-# Scrittura atomica: un errore a metà non lascia un pin rotto.
+# Atomic write: an error halfway through does not leave a broken pin.
 tmp=$(mktemp "$pin.XXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
 chmod 644 -- "$tmp"

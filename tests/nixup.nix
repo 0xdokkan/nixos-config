@@ -13,9 +13,9 @@ pkgs.runCommand "nixup-checked" {
     pkgs.python3
   ];
 } ''
-  # Nix, nvd, sudo e il nome host sono sostituiti dagli stub del test.
-  # Git/flock/jq restano reali. Il dispatcher nixos-rebuild bloccato dal flake
-  # viene importato con build e attivazione intercettate: niente rete o switch.
+  # Nix, nvd, sudo and the host name are replaced by the stubs of the test.
+  # Git/flock/jq stay real. The nixos-rebuild dispatcher locked by the flake
+  # is imported with build and activation intercepted: no network or switch.
   python ${./nixup.py} ${../home/nixup.sh} ${snapshot} ${pkgs.nixos-rebuild.src}
   touch "$out"
 ''
