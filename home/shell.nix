@@ -83,6 +83,9 @@ in
     htop
     tealdeer
     parallel
+    # archives from the terminal (NixOS has neither by default; ark is the GUI)
+    unzip
+    zip
     # the REAL one in python (like pokemon-colorscripts-git on Arch): it
     # understands extra.zsh's `--no-title -r 1,3,6`. NOT
     # `pokemon-colorscripts-mac`: that is the old bash version, with no

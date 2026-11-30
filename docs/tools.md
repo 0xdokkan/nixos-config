@@ -15,21 +15,36 @@ The system has **no compilers**. Each project gets its own shell:
 
 ```sh
 mkdir engine && cd engine
-nix flake init -t ~/nixos-config#c    # or #rust, #zig, #python
+nix flake init -t ~/nixos-config#c    # or #rust, #zig, #python, #odin, #go
 direnv allow                          # from now on, entering the folder loads the tools
 nvim .                                # clangd is found in the shell's PATH
 ```
 
 | Template | Contains |
 |----------|----------|
-| `c` | gcc, meson, ninja, clangd, gdb, raylib, bullet |
+| `c` | gcc, meson, ninja, cmake, clangd, gdb, raylib, bullet |
 | `rust` | cargo, rustc, rust-analyzer, clippy |
 | `zig` | zig, zls |
 | `python` | the interpreter with libraries from nixpkgs, pyright, ruff, uv |
+| `odin` | odin, ols, gdb, raylib |
+| `go` | go, gopls, goimports, gofumpt, golangci-lint, delve |
 
 To add a library, add a line to the project's `shell.nix` and run
 `direnv reload`. To try two lines without a project:
 `nix develop ~/nixos-config#rust`.
+
+**Odin and raylib.** `vendor:raylib` and `vendor:raylib/rlgl` link the
+raylib from the dev shell, always as a shared library: nixpkgs removes the
+prebuilt one that Odin ships, and the shell's `ODIN_ROOT` fixes `rlgl`,
+which nixpkgs leaves pointing at the removed file. A program built in the
+shell loads raylib and libc from `/nix/store`, so it only runs on a machine
+that has those paths: it is not a build to hand to someone else.
+
+Neovim uses `ols` from the shell (`dotfiles/nvim/lua/plugins/odin.lua`);
+Mason never installs it, so outside the shell there is no Odin language
+server. Formatting on save is off for Odin, because `odinfmt` would rewrite
+files written in another style: set `enable_format = true` in that file to
+turn it on.
 
 There is also a CTF shell with gdb and gef, pwntools, radare2, binwalk,
 tshark, nmap and more:

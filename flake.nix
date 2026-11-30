@@ -127,6 +127,8 @@
         rust   = shell "rust";
         zig    = shell "zig";
         python = shell "python";
+        odin   = shell "odin";
+        go     = shell "go";
 
         # CTF arsenal 🚩 (gef is already loaded by ~/.gdbinit, see home/dev.nix)
         ctf = pkgs.mkShell {
@@ -164,13 +166,13 @@
       # ── Project templates: every repo has ITS OWN flake + devshell ──
       # In the new project's folder:
       #     nix flake init -t ~/nixos-config#c && direnv allow
-      # (or #rust, #zig, #python). Then you edit the copy of
+      # (or #rust, #zig, #python, #odin, #go). Then you edit the copy of
       # templates/<name>/shell.nix in the project to add libraries. The
       # toolchains never touch the system.
       templates = {
         c = {
           path = ./templates/c;
-          description = "C devshell: gcc/meson/ninja/clangd/gdb + raylib and bullet";
+          description = "C devshell: gcc/meson/ninja/cmake/clangd/gdb + raylib and bullet";
         };
         rust = {
           path = ./templates/rust;
@@ -183,6 +185,14 @@
         python = {
           path = ./templates/python;
           description = "Python devshell: interpreter with libraries from nixpkgs, pyright, ruff, uv";
+        };
+        odin = {
+          path = ./templates/odin;
+          description = "Odin devshell: odin/ols/gdb + raylib for vendor:raylib";
+        };
+        go = {
+          path = ./templates/go;
+          description = "Go devshell: go/gopls/goimports/gofumpt/golangci-lint/delve";
         };
       };
     };

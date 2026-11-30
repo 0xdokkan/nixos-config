@@ -112,7 +112,7 @@ in
     # NO global toolchains here! go/rustup/jdk/python/meson/raylib/
     # odin/bullet live in per-project `nix develop` shells.
     # Ready in this repo's flake.nix:
-    #   - scratch, from anywhere:  nix develop ~/nixos-config#c   (or rust/zig/python/ctf)
+    #   - scratch, from anywhere:  nix develop ~/nixos-config#c   (or rust/zig/python/odin/go/ctf)
     #   - new project:             nix flake init -t ~/nixos-config#c && direnv allow
     # postgresql: same, per-project with PGDATA=./.pgdata (git-ignored).
     # ═════════════════════════════════════════════════════════════════

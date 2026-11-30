@@ -30,8 +30,8 @@ checked at build time, and can be rolled back from the boot menu.
 | Terminal and shell | kitty, zsh with powerlevel10k, eza, zoxide, yazi | `home/desktop.nix`, `home/shell.nix` |
 | Editor | Neovim with LazyVim | `home/dev.nix`, `dotfiles/nvim/` |
 | Look | one Tokyo Night Storm palette, a matching GTK theme, Monaspace Argon, Bibata cursor | `home/palette.nix`, `home/desktop.nix` |
-| System | PipeWire, NetworkManager, Bluetooth, Steam and GameMode, Docker, libvirt, Mullvad, ZeroTier | `hosts/common.nix` |
-| Development | per-project dev shells (C, Rust, Zig, Python), a CTF shell, AI command-line tools | `templates/`, `flake.nix`, `home/dev.nix` |
+| System | PipeWire, NetworkManager, Bluetooth (with LibrePods for AirPods), Steam and GameMode, Docker, libvirt, Mullvad, ZeroTier | `hosts/common.nix` |
+| Development | per-project dev shells (C, Rust, Zig, Python, Odin, Go), a CTF shell, AI command-line tools | `templates/`, `flake.nix`, `home/dev.nix` |
 | Maintenance | `nixup`: update, check, build, show what changes, ask before switching | `home/nixup.sh` |
 
 ## Repository layout
@@ -45,7 +45,7 @@ hosts/
 home/          the home-manager configuration, one module per component
 dotfiles/      plain config files: mango, nvim, kitty, zsh, cava, fastfetch, GTK
 patches/       the carousel overview patch for mango
-templates/     project templates with a dev shell: c, rust, zig, python
+templates/     project templates with a dev shell: c, rust, zig, python, odin, go
 tests/         what `nix flake check` runs
 docs/          the longer guides
 ```

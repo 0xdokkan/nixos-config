@@ -9,6 +9,7 @@ pkgs.mkShell {
     gnumake
     meson
     ninja
+    cmake
     pkg-config
     # editor: clangd for LazyVim (extras.lang.clangd) + clang-format
     clang-tools

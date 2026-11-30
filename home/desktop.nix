@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   desktopFont = "Monaspace Argon";
@@ -20,6 +20,19 @@ let
     mkdir -p $out/share/themes/Tokyo-Night
     cp -r ${../dotfiles/gtk/Tokyo-Night}/. $out/share/themes/Tokyo-Night/
   '';
+
+  # ══ Images → Loupe, videos → mpv (xdg.mimeApps below) ════════════════
+  # mimeapps.list has no wildcards ("image/*" does not exist): one entry
+  # per type. Without these an image opens in GIMP or in a browser,
+  # whichever GLib finds first. Where a format has two names in use (the
+  # old x- one and the registered one) both are listed.
+  imageTypes = map (t: "image/${t}") [
+    "png" "jpeg" "gif" "webp" "avif" "heic" "heif" "jxl" "bmp" "tiff" "svg+xml"
+  ];
+  videoTypes = map (t: "video/${t}") [
+    "mp4" "x-matroska" "matroska" "webm" "quicktime" "x-msvideo" "vnd.avi"
+    "mpeg" "mp2t" "x-flv" "ogg" "3gpp" "x-ms-wmv"
+  ];
 in
 {
   # mango (config, session, scripts): home/mango.nix
@@ -75,6 +88,10 @@ in
     qbittorrent
     gimp
     cava
+    # image viewer and video player (on Arch: the eog and Clapper flatpaks);
+    # they open on double click, see imageTypes/videoTypes above
+    loupe
+    mpv
     # dev GUI (the toolchains stay in the devshells)
     godot
     # games (steam is system-wide: hosts/common.nix)
@@ -216,7 +233,9 @@ in
 
   xdg.mimeApps = {
     enable = true;
-    defaultApplications = {
+    defaultApplications = lib.genAttrs imageTypes (_: "org.gnome.Loupe.desktop")
+    // lib.genAttrs videoTypes (_: "mpv.desktop")
+    // {
       "text/html"                = "librewolf.desktop";
       "x-scheme-handler/http"    = "librewolf.desktop";
       "x-scheme-handler/https"   = "librewolf.desktop";

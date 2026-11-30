@@ -156,6 +156,7 @@ in
       "wireshark"     # packet capture without root (programs.wireshark below)
       "docker"        # = root on the container host, remember that 😄
       "libvirtd"      # virt-manager on qemu:///system without a password
+      "librepods"     # may run the librepods wrapper (programs.librepods below)
     ];
     shell = pkgs.zsh;
     initialPassword = "cambiami";   # ← first login: `passwd`!
@@ -277,6 +278,15 @@ in
 
   # ══ Shared hardware ═════════════════════════════════════════════════
   hardware.bluetooth.enable = true;
+  # LibrePods: battery, noise control / transparency and ear detection for
+  # AirPods (was the AUR package on Arch). The module installs the app and
+  # puts a `librepods` with cap_net_admin in /run/wrappers/bin, which only
+  # the librepods group can run: the launcher finds that one first.
+  # nixpkgs says 0.2.5 where the AUR said 1.0.0rc1, but it is the same
+  # Linux app: upstream's 1.0.x tags only changed the Android one.
+  # Pair the AirPods first (Bluetooth menu), then open LibrePods from the
+  # launcher; it stays in the tray.
+  programs.librepods.enable = true;
   services.udisks2.enable = true;      # the daemon; udiskie (client) is in home/
   zramSwap.enable = true;
   # Out of RAM: earlyoom kills the biggest process before everything
