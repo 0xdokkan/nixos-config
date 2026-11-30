@@ -13,7 +13,8 @@ no guilt, just restart.
                                   `host.mango.extraConfig` (monitor). Lo dichiara ogni
                                   host, lo leggono `home/` e i check
       armoredcoreVIP/          ← il portatile, ThinkPad T470s: Intel HD 620, thermald, batteria
-      armoredcoreVIF/          ← il fisso: RTX 2070 (nvidia-open), profilo VRAM per mango
+      armoredcoreVIF/          ← il fisso: RTX 2070 (nvidia-open), profilo VRAM per mango,
+                                  monitor a 144 Hz
         configuration.nix      ← le differenze dell'host + `imports = [ ../common.nix ]`
         hardware-configuration.nix  ← PLACEHOLDER: lo genera l'installer, uno per macchina
     home/                      ← la home di dokkan, identica su entrambi
@@ -542,9 +543,11 @@ gap, animazioni e blur, in modalità gioco, vince `gaming.conf`). Passano
 da `mango -p` come il resto: una chiave sbagliata e il sistema non si
 builda. In una regola `width`, `height` e `refresh` vanno messi insieme.
 Senza regole mango usa la modalità preferita del monitor. Nomi delle
-uscite e modalità: `mmsg get all-monitors` sotto mango, `hyprctl monitors`
-su Arch. Sul fisso la riga è ancora da scrivere: in
-`hosts/armoredcoreVIF/configuration.nix` c'è solo l'esempio, commentato.
+uscite e modalità: `mmsg get all-monitors` sotto mango, `niri msg outputs`
+su Arch. Il fisso dichiara il suo ASUS VG279 su `DP-1`: 1920x1080 a
+144 Hz (la modalità preferita di quel monitor è a 60 Hz: senza regola
+resterebbe lì), scala 1, VRR spento perché il driver oggi non lo offre
+su quell'uscita.
 
 **mango/NVIDIA (fisso): VRAM e cursore.** Il driver non restituisce al
 pool la VRAM liberata dai compositor Wayland e ha un profilo correttivo
@@ -957,8 +960,13 @@ chiedi prima di formattare.)
     # chiede la password di ROOT. Quella di dokkan è "cambiami".
     reboot
 
-Sul **fisso** è identico con `#armoredcoreVIF`, ma occhio: lì Arch vive su
-`/dev/sdb`. Usa un altro disco, oppure chiedi per un dual-boot fatto bene.
+Sul **fisso** è identico con `#armoredcoreVIF`, ma occhio: lì i dischi
+sono tre e nessuno è vuoto. Arch vive sul Crucial MX500 da 500 GB
+(`/dev/sdb`), Windows sul Toshiba NVMe da 256 GB (`/dev/nvme0n1`, con la
+sua ESP) e il WD da 1 TB (`/dev/sda`) è un disco dati NTFS. `sda` e `sdb`
+possono scambiarsi tra un avvio e l'altro: prima di `parted` guarda il
+modello con `lsblk -o NAME,SIZE,MODEL`. Decidi quale disco cancellare,
+oppure chiedi per un dual-boot fatto bene.
 
 ## Installazione, variante B: prima NixOS "vanilla", poi il flake
 

@@ -33,9 +33,10 @@
     modesetting.enable = true;
     # nvidia-settings (GUI)
     nvidiaSettings = true;
-    # Il default è il ramo "stable" di nixpkgs. Su Arch avevi il 610.x,
-    # cioè il più recente: se lo rivuoi, scommenta (può rompersi con i
-    # kernel nuovissimi, a te la scelta)
+    # Il default è il ramo "stable" di nixpkgs: a fine novembre 2026 è il
+    # 620.73.04, lo stesso di nvidia-open-dkms su Arch. Se un giorno resta
+    # indietro e vuoi il più recente, scommenta (può rompersi con i kernel
+    # nuovissimi, a te la scelta)
     # package = config.boot.kernelPackages.nvidiaPackages.latest;
     # Sospensione/ripresa: salva la VRAM prima dello sleep
     # (NVreg_PreserveVideoMemoryAllocations), altrimenti su Wayland al
@@ -81,20 +82,32 @@
       ];
     };
 
-  # ══ mango: i monitor del fisso ══════════════════════════════════════
+  # ══ mango: il monitor del fisso ═════════════════════════════════════
+  # Uno solo: ASUS VG279, 27" 1920x1080, sulla DisplayPort della RTX 2070
+  # (uscita DP-1). Dati letti su Arch il 2026-11-30 con `niri msg outputs`
+  # e dall'EDID.
+  #
   # Righe aggiunte a host.conf, l'ultimo file che la config di mango
   # include (hosts/options.nix): regole dei monitor (risoluzione, refresh,
   # posizione, scala, VRR) e ciò che qui deve vincere sulla config
   # condivisa. Passano da `mango -p` come tutto il resto: una chiave
-  # sbagliata e il sistema non si builda. Senza regole mango usa la
-  # modalità preferita del monitor, che può non essere quella col refresh
-  # più alto. In una regola width, height e refresh vanno messi insieme.
-  # Nomi delle uscite e modalità: `hyprctl monitors` su Arch,
-  # `mmsg get all-monitors` sotto mango.
-  # DA RIEMPIRE con i monitor veri (questa riga è solo la forma):
-  # host.mango.extraConfig = ''
-  #   monitor_rule=name:^DP-1$,width:2560,height:1440,refresh:144,x:0,y:0,scale:1,vrr:1
-  # '';
+  # sbagliata e il sistema non si builda. In una regola width, height e
+  # refresh vanno messi insieme. Nomi delle uscite e modalità:
+  # `niri msg outputs` su Arch, `mmsg get all-monitors` sotto mango.
+  #
+  # refresh:144 — la modalità preferita del VG279 è 1920x1080 a 60 Hz (su
+  #   Arch girava lì) e senza regola mango userebbe quella. Tra le
+  #   modalità con la stessa risoluzione mango prende la più vicina al
+  #   numero scritto: qui 143,999 Hz. Le altre: 120, 100, 85, 60, 50.
+  # vrr:0 — l'EDID dichiara 40-144 Hz, ma su Arch il driver non presenta
+  #   l'uscita come capace di VRR (niri: "not supported"). Se cambia (per
+  #   esempio accendendo Adaptive-Sync nel menu del monitor) metti vrr:1:
+  #   mango lo prova e, se il driver rifiuta, resta senza.
+  # name — è il nome della presa: col cavo sull'altra DisplayPort l'uscita
+  #   diventa DP-2 e la regola non vale più (si torna a 60 Hz).
+  host.mango.extraConfig = ''
+    monitor_rule=name:^DP-1$,width:1920,height:1080,refresh:144,x:0,y:0,scale:1,vrr:0
+  '';
 
   # Se il cursore dà problemi (sparisce o lascia scie), mango è wlroots:
   # aggiungi WLR_NO_HARDWARE_CURSORS = "1" alle sessionVariables qui sopra.
