@@ -22,7 +22,6 @@ already installed, the shorter path is in the
   [README](../README.md#use-it-on-your-machine). The commands below use
   `armoredcoreVIP`; replace it with your host name.
 - Never commit private SSH or GPG keys, tokens or shell history.
-  `dotfiles/ssh/id_ed25519.pub` is a public key, which is fine.
 
 ## Option A: minimal ISO, straight to the flake
 
@@ -257,7 +256,8 @@ nix build .#desktop-preview
 
 A system built this way can serve as a cache during the install, so the
 packages come from the LAN instead of the internet. From the live session,
-with SSH access to the machine that built it:
+with SSH access to the machine that built it (sshd is off in this
+configuration: [how to turn it on](tools.md#ssh)):
 
 ```sh
 nix copy --from ssh://user@192.168.1.12 /nix/store/<hash>-nixos-system-armoredcoreVIP-*

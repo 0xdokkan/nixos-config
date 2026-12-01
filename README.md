@@ -110,7 +110,6 @@ nixosConfigurations = {
 | What | Where | Notes |
 |------|-------|-------|
 | User name `dokkan` | `flake.nix`, `hosts/common.nix`, `home/default.nix`, `tests/` | `grep -rl dokkan flake.nix hosts home tests \| xargs sed -i 's/dokkan/yourname/g'` |
-| SSH key | `dotfiles/ssh/id_ed25519.pub` | **Replace it with your own public key.** sshd is on and accepts only that key, so leaving mine there would let me log in to your machine. Or turn sshd off in `hosts/common.nix`. |
 | Password | `initialPassword` in `hosts/common.nix` | `cambiami`, used only when the configuration creates the user. Run `passwd` at first login. |
 | Git identity | `home/dev.nix` | name and email |
 | Time zone and locale | `hosts/common.nix` | `Europe/Rome`, `en_US.UTF-8` |

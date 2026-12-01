@@ -114,55 +114,46 @@ systemd-inhibit --list
 
 ## SSH
 
-sshd is enabled on every host (`hosts/common.nix`), port 22 is open, and it
-accepts **keys only**: no passwords, no root. Whoever holds the private half
-of a `.pub` listed in `users.users.<user>.openssh.authorizedKeys.keyFiles`
-can log in.
+sshd is **off** on every host: nobody logs in to these machines from
+another one, and port 22 stays closed. The `ssh` client works as usual.
 
-> If you cloned this repository, `dotfiles/ssh/id_ed25519.pub` is **my** key.
-> Replace it with yours before you rebuild.
-
-**Connecting.** The private key stays on the machine you connect *from*:
-
-```sh
-ssh dokkan@armoredcoreVIP
-ssh dokkan@192.168.x.y        # if the name does not resolve: `ip a` on the target
-```
-
-**Adding a machine.** One new key per machine, and no secret file to move
-around:
-
-```sh
-ssh-keygen -t ed25519 -C "dokkan@armoredcoreVIP"
-cp ~/.ssh/id_ed25519.pub ~/nixos-config/dotfiles/ssh/id_ed25519_armoredcoreVIP.pub
-```
-
-Then in `hosts/common.nix`:
+To accept connections, with keys only (no passwords, no root), add this to
+`hosts/common.nix`:
 
 ```nix
-openssh.authorizedKeys.keyFiles = [
-  ../dotfiles/ssh/id_ed25519.pub
-  ../dotfiles/ssh/id_ed25519_armoredcoreVIP.pub
+services.openssh = {
+  enable = true;   # also opens port 22 in the firewall
+  settings = {
+    PasswordAuthentication = false;
+    KbdInteractiveAuthentication = false;
+    PermitRootLogin = "no";
+  };
+};
+users.users.dokkan.openssh.authorizedKeys.keyFiles = [
+  ../dotfiles/ssh/id_ed25519_armoredcoreVIF.pub
 ];
 ```
 
-Rebuild, commit, push: after its next rebuild the other host accepts the key
-too. Lost a machine? Remove its line and rebuild, and that key is dead.
+Each `.pub` is the public half of a key made on a machine you connect
+*from*, copied into the repository:
 
-**Passwords, if you ever want them.** Not the default, but your choice:
+```sh
+ssh-keygen -t ed25519 -C "dokkan@armoredcoreVIF"
+cp ~/.ssh/id_ed25519.pub ~/nixos-config/dotfiles/ssh/id_ed25519_armoredcoreVIF.pub
+```
+
+A public key can be committed; the private one never leaves its machine.
+Lost a machine? Remove its line and rebuild, and that key is dead.
+
+Passwords are a poor fit for a laptop on public Wi-Fi. To allow them from
+the home network only, with keys still required from outside:
 
 ```nix
-# only from the home network; keys still required from outside
 services.openssh.extraConfig = ''
   Match Address 192.168.0.0/16,10.0.0.0/8
     PasswordAuthentication yes
 '';
-
-# from anywhere: then the password must be LONG
-services.openssh.settings.PasswordAuthentication = true;
 ```
-
-Leave `PermitRootLogin = "no"`: log in as your user, then `sudo`.
 
 ## Docker
 

@@ -160,26 +160,9 @@ in
     ];
     shell = pkgs.zsh;
     initialPassword = "cambiami";   # ← first login: `passwd`!
-    # who can get in over ssh: ONLY whoever holds this .pub's private key
-    # (the .pub is public by definition, committing it is fine; the private
-    #  key you bring yourself to ~/.ssh on new machines, or you generate a
-    #  new one and add its .pub here)
-    openssh.authorizedKeys.keyFiles = [ ../dotfiles/ssh/id_ed25519.pub ];
   };
   programs.zsh.enable = true;   # the login shell must be declared system-wide
                                 # (ends up in /etc/shells); the CONFIG is in home/
-
-  # ══ Incoming SSH ════════════════════════════════════════════════════
-  # Opens port 22 in the firewall by itself. No passwords: a laptop on
-  # public wifi with PasswordAuthentication would be a target for bots.
-  services.openssh = {
-    enable = true;
-    settings = {
-      PasswordAuthentication = false;
-      KbdInteractiveAuthentication = false;
-      PermitRootLogin = "no";
-    };
-  };
 
   # ══ Desktop: mango + SDDM ═══════════════════════════════════════════
   # programs.mango brings with it: the session for SDDM (here with the
@@ -402,6 +385,10 @@ in
   # services.flatpak.enable = true;   # it was there on Arch, but almost
   #                                   # everything is in nixpkgs
   # (postgresql: NO — it lives in the per-project devshells, as decided!)
+  # services.openssh.enable = true;   # incoming SSH: nobody logs in to
+  #                                   # these machines from another one, so
+  #                                   # port 22 stays closed. With keys
+  #                                   # only: docs/tools.md
   # services.printing.enable = true;  # printing; for driverless network
   #                                   # printers also services.avahi (nssmdns4)
   # Backups: nothing yet. services.restic.backups to an external disk,
