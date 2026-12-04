@@ -66,7 +66,7 @@ installs:
 
 ```sh
 nixup          # update every input, check, and offer the rebuild
-nixup ai       # update only the AI tools (llm-agents and the Codex pin)
+nixup ai       # update only the AI tools (llm-agents, the Codex and LearnHarness pins)
 nixup apply    # check and offer the rebuild with the lock as it is
 ```
 
@@ -134,12 +134,25 @@ Version, URL and hash are in `home/codex-alpha.json`, which `nixup` and
 - The Nix patches of llm-agents are missing: the app-server daemon, if you
   use it, installs and updates itself in `~/.codex`.
 
+**LearnHarness follows the stable releases** (`home/learnharness.nix`): the
+official AppImage, wrapped with `appimageTools`. It is in neither nixpkgs nor
+llm-agents. Version, URL and hash are in `home/learnharness.json`, updated
+by `nixup` and `nixup ai` right after the Codex pin
+(`home/learnharness-update.sh`). Prereleases and drafts are skipped.
+
+- The in-app updater stays idle (it needs `$APPIMAGE`, which the wrapper
+  does not set): updates come only through the pin.
+- Chats, knowledge graph, settings and keys live in `~/.config/LearnHarness`.
+- To use the `claude` CLI: Settings → Providers → External CLI → Claude Code
+  (off by default).
+
 To update only these tools use `nixup ai`, or by hand:
 
 ```sh
 cd ~/nixos-config
 nix flake update llm-agents
 nix shell nixpkgs#curl nixpkgs#jq -c bash home/codex-alpha-update.sh
+nix shell nixpkgs#curl nixpkgs#jq -c bash home/learnharness-update.sh
 sudo nixos-rebuild switch --flake .#<host>
 ```
 

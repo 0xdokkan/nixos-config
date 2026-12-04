@@ -42,7 +42,7 @@ def stub(tool, args):
             raise AssertionError(f"Unexpected nvd invocation: {args}")
         stage = "diff"
     elif tool == "pin-update":
-        # The Codex alpha pin updater: no arguments, run from the repository.
+        # The pin updater (Codex alpha, LearnHarness): no arguments, run from the repository.
         if args:
             raise AssertionError(f"Unexpected pin updater invocation: {args}")
         stage = "pins"
@@ -287,7 +287,7 @@ def tests(script, snapshot, rebuild_source):
             if mode == "apply":
                 assert_rebuild_entrypoint(case, rebuild_source)
 
-    # The Codex alpha pin follows the lock: refreshed right after the input
+    # The pins (Codex alpha, LearnHarness) follow the lock: refreshed right after the input
     # update in all/ai, from the repository root, never in apply; a failure
     # stops before anything is checked or built.
     for mode in ("all", "ai"):

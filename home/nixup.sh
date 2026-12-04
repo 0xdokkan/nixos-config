@@ -6,8 +6,8 @@ set -euo pipefail
 usage() {
     printf '%s\n' \
         'Usage: nixup [all|ai|apply]' \
-        '  all    update every input and Codex alpha (default), check and show the diff' \
-        '  ai     update only the AI tools (llm-agents and Codex alpha), check and show the diff' \
+        '  all    update every input and the pins (Codex alpha, LearnHarness) (default), check and show the diff' \
+        '  ai     update only the AI tools (llm-agents, Codex alpha, LearnHarness), check and show the diff' \
         '  apply  use the lock and the changes already present, without updating inputs' \
         'The system changes only after you confirm. No automatic pull, commit or push.'
 }
@@ -86,18 +86,18 @@ failed() {
 }
 
 printf 'Repository: %s\nHost: %s\nMode: %s\n' "$repo" "$NIXUP_HOST" "$mode"
-printf '%s\n' 'The updated flake.lock (and Codex pin) stay in the repository even if a step fails or you cancel.'
+printf '%s\n' 'The updated flake.lock (and pins) stay in the repository even if a step fails or you cancel.'
 case "$mode" in
     all) nix flake update ;;
     ai) nix flake update llm-agents ;;
     apply) printf '%s\n' 'Using the inputs already locked, without looking for updates.' ;;
 esac
-# Codex from the alpha channel is not a flake input: its pin is updated by
-# a separate script, at the same time and with the same rules as the lock.
+# Codex alpha and LearnHarness are not flake inputs: their pins are updated
+# by separate scripts, at the same time and with the same rules as the lock.
 if [[ "$mode" != apply ]]; then
     note_updated
     if [[ -n "${NIXUP_PIN_UPDATE:-}" ]]; then
-        "$NIXUP_PIN_UPDATE" || failed 'updating the Codex pin failed'
+        "$NIXUP_PIN_UPDATE" || failed 'updating the pins (Codex alpha, LearnHarness) failed'
         note_updated
     fi
 fi

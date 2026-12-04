@@ -2,7 +2,7 @@
 # flake.nix exposes them (checks.<system>) and nixup runs them at every
 # update, before building the system. They need no graphical session:
 # mango's config and scripts, the pieces of the desktop, idle and lock,
-# nixup itself, the Codex pin, the system settings.
+# nixup itself, the Codex and LearnHarness pins, the system settings.
 #
 # A check with its own test lives in a file next to this one
 # (<name>.nix + <name>.py); the ones below read the evaluated
@@ -239,6 +239,28 @@ in
       export PYTHONDONTWRITEBYTECODE=1 HOME=$TMPDIR
       python ${./codex-alpha.py} ${../home/codex-alpha-update.sh}
       ${codex}/bin/codex --version | grep -qF ${lib.escapeShellArg codex.version}
+      touch "$out"
+    '';
+  # LearnHarness: the pin script with simulated GitHub and Nix, and the
+  # real package at the pinned version (the same AppImage the rebuild
+  # uses, nothing more is downloaded). Both homes must use exactly that.
+  # The app is a GUI: it is not started here.
+  learnharness =
+    let
+      learnharness = import ../home/learnharness.nix { inherit (vip) pkgs; };
+      pin = lib.importJSON ../home/learnharness.json;
+      usesPinned = home: lib.any (p: p.outPath == learnharness.outPath) home.home.packages;
+    in
+    assert learnharness.version == pin.version;
+    assert lib.all usesPinned homes;
+    pkgs.runCommand "learnharness-checked" {
+      nativeBuildInputs = [ pkgs.python3 pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.jq ];
+    } ''
+      export PYTHONDONTWRITEBYTECODE=1 HOME=$TMPDIR
+      python ${./learnharness.py} ${../home/learnharness-update.sh}
+      # The launcher entry starts the wrapper, not the AppImage's AppRun.
+      grep -qxF 'Exec=learnharness %U' ${learnharness}/share/applications/learnharness.desktop
+      test -x ${learnharness}/bin/learnharness
       touch "$out"
     '';
   nix-index-integration =

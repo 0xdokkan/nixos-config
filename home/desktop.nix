@@ -81,6 +81,8 @@ in
     obsidian
     anki-bin
     calibre
+    # AI tutor (official AppImage, pinned in learnharness.nix)
+    (import ./learnharness.nix { inherit pkgs; })
     # office (fresh/still no longer exist upstream: -stable is the only name)
     libreoffice-stable
     onlyoffice-desktopeditors
