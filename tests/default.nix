@@ -127,6 +127,7 @@ in
         && home.programs.hyprlock.enable
         && home.services.batsignal.enable == isLaptop c
         && boundToSession home.systemd.user.services.idle
+        && boundToSession home.systemd.user.services.wljoywake
         && boundToSession home.systemd.user.services.wl-gammarelay-rs
         && boundToSession home.systemd.user.services.wallpaper
         && lib.elem "wallpaper.sh" (map (p: p.meta.mainProgram or "") home.home.packages)
@@ -138,6 +139,7 @@ in
       home = homeOf vip.config;
       idleCommand = home.systemd.user.services.idle.Service.ExecStart;
       lockCommand = home.systemd.user.services.hyprlock.Service.ExecStart;
+      joywakeCommand = toString home.systemd.user.services.wljoywake.Service.ExecStart;
       rofiConfig = home.home.file."${home.home.homeDirectory}/.config/rofi/config.rasi".source;
       python = pkgs.python3.withPackages (ps: [ ps.jsonschema ]);
     in
@@ -149,6 +151,9 @@ in
       # Builds the wrappers (ShellCheck included), without starting them.
       test -x ${lib.escapeShellArg idleCommand}
       grep -q 'hyprlock.log' ${lib.escapeShellArg lockCommand}
+      # The gamepad watcher's command, stdbuf included: --version answers
+      # before it looks for the display.
+      ${joywakeCommand} --version | grep -qx '[0-9.]\+'
       jq -e '.[0]["modules-left"] | index("mango/workspaces") != null' \
         ${home.xdg.configFile."waybar/config".source}
       grep -qx 'show_pass = wifi-qr' \

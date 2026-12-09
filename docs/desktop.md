@@ -33,7 +33,7 @@ programs, each in its own module and all coloured from `home/palette.nix`:
 | Launcher and menus | rofi, networkmanager_dmenu, bzmenu | `home/rofi.nix` |
 | Notifications and control centre | swaync | `home/notifications.nix` |
 | Volume and brightness OSD | swayosd | `home/notifications.nix` |
-| Lock and idle | hyprlock, swayidle + `idle.py` | `home/lock.nix` |
+| Lock and idle | hyprlock, swayidle + `idle.py`, wljoywake | `home/lock.nix` |
 | Wallpaper | awww + `wallpaper.sh` | `home/session.nix`, `home/mango.nix` |
 | Clipboard | cliphist + wl-clip-persist | `home/session.nix` |
 | Night light | wl-gammarelay-rs | `home/session.nix` |
@@ -219,10 +219,16 @@ The config is shared: a desktop uses the AC profile. Change the delays in
   to confirm the lock (4 seconds at most). No lock, no suspend.
 - A suspend from the menu or the lid also locks first (`before-sleep`).
 - Suspend respects logind inhibitors.
+- A gamepad counts as activity. mango sees keyboard, mouse and touchpad,
+  but games read the controller straight from `/dev/input`: `wljoywake`
+  watches the pads (hotplug and Steam's virtual ones included) and holds an
+  idle inhibitor for 30 seconds after each button, D-pad, trigger or stick
+  pushed past half-way. A stick drifting around its centre does not count.
+  Its journal lists the pads it opened (`Adding joystick /dev/input/event…`).
 
 ```sh
-systemctl --user status idle hyprlock
-journalctl --user -b -u idle -u hyprlock
+systemctl --user status idle hyprlock wljoywake
+journalctl --user -b -u idle -u hyprlock -u wljoywake
 ```
 
 **Laptop battery.** UPower (`hosts/common.nix`) feeds both the battery in

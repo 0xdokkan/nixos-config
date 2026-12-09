@@ -123,4 +123,29 @@ in
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };
+
+  # A gamepad never reaches the compositor: games read it straight from
+  # /dev/input, so playing with the controller alone looked like an idle
+  # session and the lock came up mid-game, every 15 minutes. wljoywake
+  # watches the joysticks (the devices udev tags ID_INPUT_JOYSTICK,
+  # hotplug and Steam's virtual pads included) and holds a Wayland idle
+  # inhibitor for 30 seconds after every button, D-pad, trigger or stick
+  # pushed past half-way. A stick drifting around its centre and the
+  # motion sensors do not count: put the pad down and the delays above
+  # start again from zero.
+  systemd.user.services.wljoywake = {
+    Unit = {
+      Description = "Gamepad input counts as activity (idle inhibitor)";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      # stdbuf: it prints the pads it opens ("Adding joystick ...") with
+      # printf, and without line buffering they never reach the journal.
+      ExecStart = "${pkgs.coreutils}/bin/stdbuf -oL ${lib.getExe pkgs.wljoywake}";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
 }
