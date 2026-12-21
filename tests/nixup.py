@@ -228,6 +228,13 @@ def assert_rebuild_entrypoint(case, rebuild_source):
     to nixpkgs of October 2026 it tried a legacy build of itself despite
     --store-path, later versions do not. An assertion on that behaviour
     blocked every update the day upstream fixed it.
+
+    The same goes for the names patched below: only the ones this test
+    needs to answer its question. `services.write_version_suffix` had its
+    own "must not run" patch until upstream deleted the function (nixpkgs
+    of December 2026) and the missing name alone blocked every update. It
+    never ran with --store-path anyway, and a version file written by any
+    other route still hits the Path.write_text and Popen blocks.
     """
     argv = next(event["args"] for event in case.events() if event["stage"] == "sudo")
     sys.path.insert(0, str(rebuild_source))
@@ -249,7 +256,6 @@ def assert_rebuild_entrypoint(case, rebuild_source):
         patch.object(rebuild.nix, "find_file", autospec=True, return_value=None),
         patch.object(rebuild.nix, "build", autospec=True, side_effect=blocked) as build,
         patch.object(rebuild.nix, "build_flake", autospec=True, side_effect=blocked),
-        patch.object(rebuild.services, "write_version_suffix", side_effect=blocked),
         patch.object(rebuild.services, "reexec", wraps=rebuild.services.reexec) as reexec,
         patch.object(rebuild.services, "_activate_system", autospec=True) as activate,
     ):
