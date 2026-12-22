@@ -1,5 +1,5 @@
 {
-  "version": "0.180.0-alpha.16",
-  "url": "https://github.com/openai/codex/releases/download/rust-v0.180.0-alpha.16/codex-package-x86_64-unknown-linux-musl.tar.gz",
-  "hash": "sha256-JUmircgZrt2Lu7vij1eMZ0uGB3dtR7WORRldDGwGimo="
+  "version": "0.180.0-alpha.26",
+  "url": "https://github.com/openai/codex/releases/download/rust-v0.180.0-alpha.26/codex-package-x86_64-unknown-linux-musl.tar.gz",
+  "hash": "sha256-pP+jrH4IRUF9IAcrjfOA9ExIH4S4qiV4J6xTMHeowUo="
 }
