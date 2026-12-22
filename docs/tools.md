@@ -162,7 +162,9 @@ services.openssh.extraConfig = ''
   come back by themselves after a reboot.
 - Ports published with `-p 8080:80` listen on `127.0.0.1` only, because
   Docker writes its own iptables rules that bypass the NixOS firewall. To
-  expose a port to the network on purpose: `-p 0.0.0.0:8080:80`.
+  expose a port to the network on purpose: `-p 0.0.0.0:8080:80`. The same
+  goes for the networks Docker Compose creates, but only new ones: a project
+  from before 22 December 2026 needs `docker compose down` and `up` once.
 - Once a week `docker system prune` removes stopped containers, untagged
   images, unused networks and the build cache.
 

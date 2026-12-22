@@ -104,7 +104,7 @@ towards the sides. `←`/`→` (with or without `Mod`) or a three-finger swipe
 turn it. `Enter`, `Esc`, a left click or `Mod+S` again go to the chosen
 window in its tag; a right click closes it.
 
-mango does not have this. It is a local patch for mango 0.18,
+mango does not have this. It is a local patch for mango 0.19,
 `patches/mango-overview-carousel.patch` (option `ov_carousel=1`), applied by
 `mangoOverlay` in `flake.nix` to the systems, the checks and the preview.
 The windows in the overview are scaled-down previews, not resized windows,

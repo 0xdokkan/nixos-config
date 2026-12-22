@@ -225,7 +225,7 @@ in
     GDK_SCALE = "1";
   };
 
-  # Apps with Terminal=true in their .desktop (nvim.desktop, htop...)
+  # Apps with Terminal=true in their .desktop (Neovim, htop...)
   # opened from Nautilus/xdg-open: GLib does not know kitty and looks for
   # xdg-terminal-exec first. Without it, "open with nvim" finds no terminal.
   xdg.terminal-exec = {
@@ -305,7 +305,13 @@ in
     # Published ports (-p 8080:80) write their own iptables rules and
     # bypass the NixOS firewall: by default they listen on localhost only.
     # To expose one to the network on purpose: -p 0.0.0.0:8080:80
-    daemon.settings.ip = "127.0.0.1";
+    # `ip` covers only the default bridge; the second option covers the
+    # networks created by hand or by Compose, from their creation on (a
+    # network that already exists keeps the old behaviour).
+    daemon.settings = {
+      ip = "127.0.0.1";
+      default-network-opts.bridge."com.docker.network.bridge.host_binding_ipv4" = "127.0.0.1";
+    };
     # Every week `docker system prune`: stopped containers, untagged
     # images, unused networks and build cache (images with a tag stay).
     # Like nix.gc for the store. If dockerd was not running, the clean-up

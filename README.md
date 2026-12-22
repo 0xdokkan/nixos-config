@@ -20,7 +20,7 @@ checked at build time, and can be rolled back from the boot menu.
 
 | Part | Choice | Where |
 |------|--------|-------|
-| Compositor | mango 0.18: windows side by side on a scrolling strip, 10 tags, a carousel overview | `dotfiles/mango/`, `patches/` |
+| Compositor | mango 0.19: windows side by side on a scrolling strip, 10 tags, a carousel overview | `dotfiles/mango/`, `patches/` |
 | Login screen | SDDM with the sddm-astronaut theme | `hosts/common.nix` |
 | Bar | waybar | `home/waybar.nix` |
 | Launcher and menus | rofi: apps, Wi-Fi, Bluetooth, clipboard, power, wallpaper, file search | `home/rofi.nix` |

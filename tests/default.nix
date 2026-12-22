@@ -333,6 +333,30 @@ in
       touch "$out"
     '';
 
+  # Every app in xdg.mimeApps has its .desktop file in the home profile.
+  # A name that does not exist is no error for anybody: xdg-open silently
+  # picks another app (Neovim 0.13 renamed nvim.desktop, and text files
+  # opened in calibre). It builds the home profiles, which the rebuild
+  # needs anyway.
+  default-apps =
+    let
+      apps = home: lib.unique (lib.concatMap lib.toList
+        (lib.attrValues home.xdg.mimeApps.defaultApplications));
+    in
+    pkgs.runCommand "default-apps-checked" { } ''
+      missing=0
+      ${lib.concatMapStrings (home: ''
+        for app in ${lib.escapeShellArgs (apps home)}; do
+          if [ ! -e ${home.home.path}/share/applications/"$app" ]; then
+            echo "xdg.mimeApps: $app is not in ${home.home.path}" >&2
+            missing=1
+          fi
+        done
+      '') homes}
+      [ "$missing" = 0 ]
+      touch "$out"
+    '';
+
   # Checks the fonts actually resolved and the generated files, without
   # activating the home or depending on the fonts of the machine that
   # runs the check.

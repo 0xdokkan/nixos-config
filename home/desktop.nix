@@ -33,34 +33,6 @@ let
     "mp4" "x-matroska" "matroska" "webm" "quicktime" "x-msvideo" "vnd.avi"
     "mpeg" "mp2t" "x-flv" "ogg" "3gpp" "x-ms-wmv"
   ];
-
-  # ══ Discord 1.0.171: "Cannot find module 'discord_desktop_core'" ══════
-  # The new Discord hosts only load the modules nixpkgs stages in the store
-  # when build_info.json sets disableUpdater and localModulesRoot
-  # (NixOS/nixpkgs#587050). Fixed by NixOS/nixpkgs#596428, merged on
-  # 2026-12-02 but not yet in nixos-unstable on 2026-12-04: until then this
-  # applies the same patch. Once nixpkgs has it, the rebuild warns and the
-  # plain package is used: then delete this block.
-  discord =
-    let
-      upstream = pkgs.discord;
-      fixedUpstream = lib.hasInfix "localModulesRoot" (upstream.unwrappedDiscord.postInstall or "");
-    in
-    if fixedUpstream then
-      lib.warn "home/desktop.nix: nixpkgs now fixes Discord's modules (NixOS/nixpkgs#596428), delete the local patch" upstream
-    else
-      upstream.override {
-        unwrappedDiscord = upstream.unwrappedDiscord.overrideAttrs (old: {
-          nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.jq ];
-          postInstall = (old.postInstall or "") + ''
-            for app in $out/opt/*/; do
-              jq --arg root "''${app}modules" '. + { disableUpdater: true, localModulesRoot: $root }' \
-                "$app/resources/build_info.json" > build_info.json
-              install -m444 build_info.json "$app/resources/build_info.json"
-            done
-          '';
-        });
-      };
 in
 {
   # mango (config, session, scripts): home/mango.nix
@@ -104,7 +76,7 @@ in
     # editor: neovim (dev.nix), Mod+C opens `kitty nvim`. vscode was removed.
     # chat
     webcord
-    discord   # the let binding above (patched), not pkgs.discord
+    discord
     # study / notes / books
     obsidian
     anki-bin
@@ -281,14 +253,14 @@ in
       "application/x-gzpdf"           = "helium.desktop";
       "application/vnd.comicbook+zip" = "helium.desktop";
       "application/vnd.comicbook-rar" = "helium.desktop";
-      "application/json"         = "nvim.desktop";
-      "application/x-zerosize"   = "nvim.desktop";
-      "text/plain"               = "nvim.desktop";
-      "text/markdown"            = "nvim.desktop";
-      "text/x-csrc"              = "nvim.desktop";
-      "text/x-c++src"            = "nvim.desktop";
-      "text/x-python"            = "nvim.desktop";
-      "text/x-shellscript"       = "nvim.desktop";
+      "application/json"         = "org.neovim.nvim.desktop";
+      "application/x-zerosize"   = "org.neovim.nvim.desktop";
+      "text/plain"               = "org.neovim.nvim.desktop";
+      "text/markdown"            = "org.neovim.nvim.desktop";
+      "text/x-csrc"              = "org.neovim.nvim.desktop";
+      "text/x-c++src"            = "org.neovim.nvim.desktop";
+      "text/x-python"            = "org.neovim.nvim.desktop";
+      "text/x-shellscript"       = "org.neovim.nvim.desktop";
     };
   };
 }
