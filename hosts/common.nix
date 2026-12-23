@@ -174,6 +174,12 @@ in
     enable = true;
     package = mangoPackage;
   };
+  # Sharing a window (Discord, browsers): the wlr portal asks which one
+  # with the first menu it finds in its PATH, rofi included, and without
+  # any it cancels in silence: the button seems dead. Since nixpkgs of
+  # 2026-12-16 the service has a PATH of its own, without the user's
+  # programs. (A screen alone is picked with slurp, already in there.)
+  systemd.user.services.xdg-desktop-portal-wlr.path = [ pkgs.rofi ];
 
   # Passwords, SSH keys and app secrets; it unlocks at the SDDM login.
   # (With niri, programs.niri turned it on; mango does not.)
